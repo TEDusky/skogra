@@ -1,19 +1,23 @@
 Skogsra — plan
 
-Screens are described. The current work is the art test (mood board + strip of lights). Mockups and mechanics come after it.
+Screens are described, art direction is chosen. Mockups are dropped: the scene is built in code and looked at in renders (app/build/shots/). The current work is the prototype, in slices.
 
 1. Describe screens and their elements.
-   List them in docs/screens.md. Specify each one in docs/screens/<name>.md, from docs/gameplay-loop.md.
-   For each screen: what it is, what is on it, what a tap does, which screen comes next.
-   Done: Main, List, About, Detail.
-   Done when every screen the loop needs is specified, and each element is there because the loop requires it.
+   Done: Main, List, About, Detail (docs/screens/).
 
 2. Choose art direction.
-   Chosen: Alto's Adventure palette + Hollow Knight silhouettes, dark woods, each finished task is a light.
-   See docs/gameplay-loop.md (Art direction). Left: mood board, a test strip of lights at 10 / 50 / 300.
+   Chosen: Alto's Adventure at night + Hollow Knight layered silhouettes, a Limbo-like character, each finished task is a light.
+   Palette: cool blue-teal world, not black; layers lighter towards the horizon. Lights are warm and add light to
+   what they reach (albedo × light colour), with a pool on the path, haze and rays. One file: app/lib/scene/palette.dart.
 
-3. Create a mockup for each screen.
+3. Describe mechanics.
+   Done: docs/main/main-trail.md, docs/main/main-timer.md.
 
-4. Describe mechanics.
-   How the trail is created, how the timer behaves, edge cases.
-   Write that in docs/main/ (main-trail.md, main-timer.md).
+4. Prototype, in slices (app/, Flutter + Flame).
+   Slice 1, scene art test: done. Left: check 60 fps on a real phone.
+   Slice 2, session loop on Main (arming, running, confirm, note, place).
+   Slice 3, receipts stored, notification.
+   Slice 4, List, Detail, About.
+   Then use it for 2 weeks.
+
+Render the scene without a phone: cd app; flutter test test/render_shots_test.dart → app/build/shots/*.png

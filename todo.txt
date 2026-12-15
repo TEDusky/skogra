@@ -15,20 +15,22 @@
 // Choose art direction -> Alto's adventure, hollow knight, limbo, pomodrone
 // Describe mechanics (creating trail, edge cases for timer)
 
-Mocks (rough, grey boxes / paper photo is fine) -> art/mocks/
-[ ] Main, timer view (idle + running)
-[ ] Main, overlays (arming, confirm x2, note)
-[ ] Main, trail view
-[ ] List, Detail, About
+Mocks: dropped. The scene is built in code and iterated there (app/build/shots/).
 
 [x] Save art references -> art/reference/
 [x] Commit
-[ ] Create slices
+[x] Create slices (see plan.txt)
+
+Slices (app/)
+[x] 1. Scene art test: sky, clock, woods, 12 lights, character, placing, filter, 0 / 10 / 50 / 300
+[ ] 1b. Check 60 fps on a real Android phone (accept licences: flutter doctor --android-licenses)
+[ ] 2. Session loop: arming, running, hold to stop, confirm x2, note, place (cubit, saved phase)
+[ ] 3. Receipts: JSON file, rarity cooldown, notification at the end
+[ ] 4. List, Detail, About
 
 Later
-[ ] Art test in code (sky, clock, woods, lights at 10 / 50 / 300, filter)
-[ ] Prototype (slices)
+[ ] Prototype complete (slices 1–4)
 [ ] Use it for 2 weeks
-[ ] Character walk cycle (pack or commission, budget ~150 EUR)
+[ ] Character walk cycle (pack or commission, budget ~100 EUR)
 [ ] Finalize about screen text
 [ ] Export / import before release

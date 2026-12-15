@@ -55,7 +55,7 @@ Weights add up to 100, so they read as percent.
 
 ## Spacing and gaps
 
-- Spacing between lights on the same day: about a third of the screen width, so 2–3 lights are in view at once. *(prototype)*
+- Spacing between lights on the same day: about two screen widths, so only one light is ever in view and each new light is a short journey, not a step. *(prototype)*
 - Days without a light make the gap longer: + 0.5 × spacing per empty day. *(prototype)*
 - **The gap is capped at 3 × spacing**, however long you were away. A month off is a longer stretch of dark path, not a walk to the horizon. *(prototype)*
 - Radius: under half the spacing, so dark gaps stay between lights. Each kind has its own radius within that. *(prototype)*
@@ -67,13 +67,13 @@ After the note step (saved or skipped):
 
 1. The tag filter clears.
 2. Camera eases down to the character at the end of the trail (~1 s). *(prototype)*
-3. The character walks to the new spot; the camera follows. A capped gap keeps this walk short (a few seconds at most). *(prototype)*
+3. The character walks to the new spot; the camera follows. The character walks at an unhurried pace; over a long gap it speeds up, so the walk never takes more than ~4.5 s. *(prototype)*
 4. The character lights it. Colour spreads to its radius (~1 s). *(prototype)*
 5. Main, idle, trail view.
 
 ## Camera on the trail
 
-- Vertical: two stops, timer view and trail view. Pan between them; it snaps to the nearest. *(prototype)*
+- Vertical: two stops, timer view and trail view, about 4 screens apart: the way down is a journey through empty sky, past clouds, with the layers arriving one by one. Pull or flick and it glides to the stop you pulled towards (a soft glide, no bounce: ~1.2 s down to the woods, ~0.45 s back up to the clock). *(prototype)*
 - Horizontal: trail view only, from the start of the path to just past the character.
 - Panning down from the timer: the trail view is where you last left it. First time: the end of the trail.
 - Locked while a session runs.

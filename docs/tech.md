@@ -38,7 +38,7 @@ Position is not stored. It comes from the order of receipts and the gaps between
 
 ## Art sources
 
-Budget: about **150 EUR**, for when code is not enough.
+Budget: about **100 EUR**, for when code is not enough.
 
 - **In code (free):** sky, clock, woods (generated silhouette layers), glows, flicker, fireflies, colour around lights.
 - **SVG silhouettes (free, made in-house):** the light objects (lamp, lantern, tent, cabin, …). Replace with a pack if they look weak.
