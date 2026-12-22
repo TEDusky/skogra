@@ -23,10 +23,12 @@ Mocks: dropped. The scene is built in code and iterated there (app/build/shots/)
 
 Slices (app/)
 [x] 1. Scene art test: sky, clock, woods, 12 lights, character, placing, filter, 0 / 10 / 50 / 300
-[ ] 1b. Check 60 fps on a real Android phone (accept licences: flutter doctor --android-licenses)
+[x] 1b. Check 60 fps on a real Android phone (accept licences: flutter doctor --android-licenses)
 [ ] 2. Session loop: arming, running, hold to stop, confirm x2, note, place (cubit, saved phase)
 [ ] 3. Receipts: JSON file, rarity cooldown, notification at the end
 [ ] 4. List, Detail, About
+[x] Wooden board by each light: dark, no text (prototype)
+[ ] fix light sources - they look child like atm
 
 Later
 [ ] Prototype complete (slices 1–4)

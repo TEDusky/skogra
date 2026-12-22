@@ -123,12 +123,14 @@ class _MainScreenState extends State<MainScreen> {
     if (r.nextDouble() < .4) {
       day += 1 + (r.nextDouble() < .2 ? r.nextInt(6) : 0);
     }
+    final tag = Demo.tags[r.nextInt(Demo.tags.length)];
     game.place(
       TrailEntry(
         id: 'n${DateTime.now().microsecondsSinceEpoch}',
         day: day,
         kindId: picker.pick().id,
-        tag: Demo.tags[r.nextInt(Demo.tags.length)],
+        tag: tag,
+        label: Demo.label(r, tag),
       ),
     );
     setState(() {});
@@ -204,7 +206,7 @@ class _MainScreenState extends State<MainScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              'Light ${i + 1} · ${e.kindId} · ${e.tag ?? 'no tag'} · day ${e.day}',
+              '${e.label} · ${e.kindId} · ${e.tag ?? 'no tag'} · day ${e.day}',
             ),
             duration: const Duration(seconds: 2),
           ),

@@ -13,6 +13,36 @@ class Demo {
 
   static const tags = ['flat', 'work', 'garden'];
 
+  /// Sample labels per tag, short and long, to test how the board fits text.
+  static const labels = {
+    'flat': [
+      'Cleaned the kitchen',
+      'Paid the bills',
+      'Fixed the dripping tap',
+      'Sorted the winter clothes and took two bags to the charity shop',
+      'Hung the shelf',
+    ],
+    'work': [
+      'Sprint planning',
+      'Fixed the login bug',
+      'Wrote the API docs for the export endpoint',
+      'Reviewed 3 pull requests',
+      'Drafted the pitch deck',
+    ],
+    'garden': [
+      'Planted tomatoes',
+      'Pruned the apple tree',
+      'Built a compost bin',
+      'Raked leaves',
+      'Fixed the fence by the shed',
+    ],
+  };
+
+  static String label(Random r, String tag) {
+    final l = labels[tag]!;
+    return l[r.nextInt(l.length)];
+  }
+
   static Demo make(int n, {int seed = 7}) {
     final r = Random(seed);
     final picker = LightPicker(random: Random(seed + 1));
@@ -22,12 +52,14 @@ class Demo {
       if (i > 0 && r.nextDouble() < .45) {
         day += r.nextDouble() < .15 ? 2 + r.nextInt(10) : 1;
       }
+      final tag = tags[r.nextInt(tags.length)];
       out.add(
         TrailEntry(
           id: 'demo-$seed-$i',
           day: day,
           kindId: picker.pick().id,
-          tag: tags[r.nextInt(tags.length)],
+          tag: tag,
+          label: label(r, tag),
         ),
       );
     }

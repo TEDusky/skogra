@@ -10,6 +10,7 @@ import '../trail/trail_layout.dart';
 import 'light_art.dart';
 import 'light_kinds.dart';
 import 'palette.dart';
+import 'sign_art.dart';
 import 'woods.dart';
 
 /// The Main scene: sky with the clock on top, the trail in the woods below.
@@ -249,11 +250,12 @@ class SkogsraGame extends Game {
     if (locked || camY < .9) return null;
     for (var i = 0; i < xs.length; i++) {
       final sx = xs[i] - camX;
-      if ((sx - p.dx).abs() > 60 * u) continue;
+      if ((sx - p.dx).abs() > 200 * u) continue;
       final k = lightKindById[_entries[i].kindId]!;
       final gy = _screenGround(xs[i]);
       final cy = gy + k.emitterY * _objScale * .6;
       if ((Offset(sx, cy) - p).distance < max(24.0, 34 * u)) return i;
+      if (_signRect(i).inflate(6 * u).contains(p)) return i;
     }
     return null;
   }
@@ -436,6 +438,7 @@ class SkogsraGame extends Game {
       c.restore();
     }
 
+    _signs(c, visible);
     _character(c);
     _sparksDraw(c);
     _layer(
@@ -819,6 +822,57 @@ class SkogsraGame extends Game {
             col.withValues(alpha: 0),
           ]),
       );
+    }
+  }
+
+  /// Where the board of light [i] stands: before the light, clear of it.
+  double _signX(int i) {
+    final e = _entries[i];
+    // How far the object reaches to the left of its light, in object units.
+    const left = {'lantern': 28.0, 'campfire': 26.0, 'tent': 34.0};
+    final objHalf = left[e.kindId] != null
+        ? left[e.kindId]! * _objScale
+        : _standOff(e.kindId) - 16 * u;
+    return xs[i] - objHalf - 10 * u - SignArt.size(e.id.hashCode, u).width / 2;
+  }
+
+  /// The board of light [i] on screen.
+  Rect _signRect(int i) {
+    final e = _entries[i];
+    final x = _signX(i);
+    final sz = SignArt.size(e.id.hashCode, u);
+    final bottom = _screenGround(x) - SignArt.lift(u);
+    return Rect.fromLTWH(
+      x - camX - sz.width / 2,
+      bottom - sz.height,
+      sz.width,
+      sz.height,
+    );
+  }
+
+  void _signs(Canvas c, List<_Visible> vis) {
+    for (final v in vis) {
+      final e = _entries[v.index];
+      final board = _signRect(v.index);
+      if (board.right < -10 || board.left > w + 10) continue;
+      var lit = 0.0;
+      if (v.reach > 0) {
+        final d = (board.center - Offset(v.sx, v.ey)).distance;
+        final fall = (1 - d / (v.reach * 1.3)).clamp(0.0, 1.0);
+        lit = min(1.0, v.strength) * (.45 + .55 * fall);
+      }
+      c.save();
+      c.translate(board.center.dx, _screenGround(_signX(v.index)) + 1);
+      SignArt.draw(
+        c,
+        u,
+        seed: e.id.hashCode,
+        light: v.kind.color,
+        lit: lit,
+        alpha: v.dim ? 1 : min(1, v.reveal * 1.6),
+        dim: v.dim,
+      );
+      c.restore();
     }
   }
 

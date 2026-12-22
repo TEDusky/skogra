@@ -544,9 +544,9 @@ class WoodsGeometry {
         final side = r.nextBool() ? 1.0 : -1.0;
         final len = tw * (1.2 + r.nextDouble() * 1.3);
         final th = tw * .3;
-        final a = Offset(x + side * tw * .8, sy + th);
-        final b = Offset(x + side * tw * .8, sy - th);
-        final tip = Offset(x + side * (tw * .8 + len), sy - len * .45);
+        final a = Offset(x + side * tw * .3, sy + th);
+        final b = Offset(x + side * tw * .3, sy - th);
+        final tip = Offset(x + side * (tw * .7 + len), sy - len * .45);
         if (side > 0) {
           p.moveTo(b.dx, b.dy);
           p.lineTo(tip.dx, tip.dy);

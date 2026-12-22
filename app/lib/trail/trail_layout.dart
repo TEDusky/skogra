@@ -7,6 +7,7 @@ class TrailEntry {
     required this.day,
     required this.kindId,
     this.tag,
+    this.label = '',
   });
 
   final String id;
@@ -15,6 +16,9 @@ class TrailEntry {
   final int day;
   final String kindId;
   final String? tag;
+
+  /// The one line from confirm: what got finished. Shown on the board.
+  final String label;
 }
 
 /// Positions along the path, from order and day gaps (docs/main/main-trail.md).

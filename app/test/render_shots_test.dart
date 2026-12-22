@@ -88,7 +88,10 @@ void main() {
 
     g = await make(10);
     g.place(
-      const TrailEntry(id: 'new-1', day: 20, kindId: 'cabin', tag: 'flat'),
+      const TrailEntry(id: 'new-1', day: 20, kindId: 'cabin',
+        tag: 'flat',
+        label: 'Sorted the winter clothes',
+      ),
     );
     step(g, 1.2);
     await shot(tester, '6-placing-walk', g);

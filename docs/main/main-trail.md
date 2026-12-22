@@ -84,6 +84,13 @@ After the note step (saved or skipped):
 - Matching lights look as usual. Others dim: no colour, no glow, just a faint shape.
 - Dimmed lights can still be tapped and open Detail.
 
+## The board
+
+- Every light has a small wooden board in front of it (on the left, so the character passes it before reaching the light). It only marks that something got finished here: no text (labels can be long; Detail shows them). *(prototype)*
+- Dark wood. Its own light warms it a little, towards the light; in the dark it is a silhouette like the rest.
+- Appears with its light, when the light is lit. Dims with the light under the tag filter.
+- Tapping the board works like tapping its light.
+
 ## Tapping a light
 
 - Opens Detail for that receipt. Idle only.
