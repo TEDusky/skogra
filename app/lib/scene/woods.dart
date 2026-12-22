@@ -1,10 +1,17 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
+
+import 'spruce_shapes.dart';
+import 'svg_path.dart';
 
 /// What grows on a layer.
 enum Growth {
   /// Faceted peaks, no trees (the ridge itself is the shape).
   mountains,
+
+  /// Rolling hills: the ridge itself is the shape, gentler than mountains.
+  hills,
 
   /// Slender Alto-style spires.
   spires,
@@ -38,8 +45,10 @@ class WoodsLayer {
     this.gap = const [0, 0],
     this.height = const [0, 0],
     this.mist = false,
+    this.mistA = .22,
     this.shrubs = 0,
     this.crown = .93,
+    this.clearings = 0,
   });
 
   final String name;
@@ -74,6 +83,13 @@ class WoodsLayer {
   /// A band of haze at its foot, to separate it from the layer in front.
   final bool mist;
 
+  /// How thick that haze is at its densest.
+  final double mistA;
+
+  /// Where the grove noise is below this, no trees: a clearing through
+  /// which the hills behind show (0 = an unbroken forest).
+  final double clearings;
+
   bool get lit => albedo != const Color(0xFF000000);
 }
 
@@ -105,60 +121,38 @@ const woodsLayers = <WoodsLayer>[
     mist: true,
   ),
   WoodsLayer(
-    name: 'far forest',
+    name: 'far hills',
     px: .2,
     py: .46,
-    depth: .42,
-    albedo: Color(0xFF1F2D33),
+    depth: .4,
+    albedo: _noLight,
     base: .6,
-    amp: .014,
-    growth: Growth.spires,
-    gap: [.35, .7],
-    height: [.035, .085],
+    amp: .032,
+    growth: Growth.hills,
     mist: true,
   ),
   WoodsLayer(
-    name: 'mid forest',
+    name: 'near hills',
     px: .34,
     py: .54,
     depth: .55,
-    albedo: Color(0xFF3A5048),
-    base: .64,
-    amp: .014,
-    growth: Growth.mixed,
-    gap: [.2, .45],
-    height: [.13, .28],
-    shrubs: .012,
+    albedo: _noLight,
+    base: .655,
+    amp: .026,
+    growth: Growth.hills,
     mist: true,
+    mistA: .3,
   ),
   WoodsLayer(
-    name: 'deep forest',
+    name: 'low hills',
     px: .52,
     py: .64,
     depth: .69,
-    albedo: Color(0xFF587058),
-    base: .7,
-    amp: .013,
-    growth: Growth.spires,
-    gap: [.18, .45],
-    height: [.45, .8],
-    shrubs: .02,
-    crown: .66,
+    albedo: Color(0xFF3A4A3E),
+    base: .71,
+    amp: .018,
+    growth: Growth.hills,
     mist: true,
-  ),
-  WoodsLayer(
-    name: 'near forest',
-    px: .8,
-    py: .82,
-    depth: .85,
-    albedo: Color(0xFF8E9C66),
-    base: .725,
-    amp: .012,
-    growth: Growth.giants,
-    gap: [.7, 1.6],
-    height: [.95, 1.2],
-    shrubs: .032,
-    crown: .48,
   ),
   pathLayer,
 ];
@@ -168,7 +162,7 @@ const pathLayer = WoodsLayer(
   px: 1,
   py: 1,
   depth: .93,
-  albedo: Color(0xFFD8A878),
+  albedo: Color(0xFFB8A487),
   base: .845,
   amp: .009,
   growth: Growth.path,
@@ -312,21 +306,13 @@ class WoodsGeometry {
 
     switch (l.growth) {
       case Growth.mountains:
-        // A few spires along the near mountain ridge, tiny with distance.
-        if (l == woodsLayers[1]) {
-          var x = x0 + r.nextDouble() * 40 * u;
-          while (x < x1) {
-            if (r.nextDouble() < .55) {
-              final th = h * (.012 + r.nextDouble() * .02);
-              _spire(p, x, ridge(l, x) + 2 * u, th, th * .3, r);
-            }
-            x += (4 + r.nextDouble() * 10) * u;
-          }
-        }
+        break;
+      case Growth.hills:
+        break;
       case Growth.spires:
         _forest(p, l, x0, x1, r, crowns: 0, old: 0);
       case Growth.mixed:
-        _forest(p, l, x0, x1, r, crowns: .3, old: 0);
+        _forest(p, l, x0, x1, r, crowns: 0, old: 0);
       case Growth.giants:
         _forest(p, l, x0, x1, r, crowns: 0, old: 0);
       case Growth.path:
@@ -336,16 +322,6 @@ class WoodsGeometry {
           final th = (2.5 + r.nextDouble() * 5) * u;
           _blade(p, x, y + 1, th, (r.nextDouble() - .5) * th * .9, 1.1 * u);
           x += (4 + r.nextDouble() * 16) * u;
-        }
-        var rx = x0 + r.nextDouble() * 300 * u;
-        while (rx < x1) {
-          final y = ridge(l, rx) + 2 * u;
-          if (r.nextBool()) {
-            _rock(p, rx, y, (5 + r.nextDouble() * 7) * u, r);
-          } else {
-            _stump(p, rx, y, (6 + r.nextDouble() * 5) * u, r);
-          }
-          rx += (180 + r.nextDouble() * 320) * u;
         }
       case Growth.foreground:
         var x = x0;
@@ -365,6 +341,41 @@ class WoodsGeometry {
           }
           fx += gap();
         }
+    }
+    return p;
+  }
+
+  /// A big spruce standing right by the path, rooted on it, so the character
+  /// walks among trees, not in front of a backdrop. [x] is world x.
+  /// A big spruce rooted on the path at world [x]: the crown high on a bare
+  /// trunk, roots flaring into the ground.
+  Path giant(double x, int seed) {
+    final r = Random(seed);
+    final p = Path();
+    final y = ground(x) + 3 * u;
+    final th = h * (1.0 + r.nextDouble() * .2);
+    final tk = th * .02;
+    _spruce(p, x, y, th, r, crown: .5 + r.nextDouble() * .1, trunk: tk);
+    // Roots flaring into the ground. Clockwise: up, across, down.
+    p
+      ..moveTo(x - tk * 3.2, y)
+      ..quadraticBezierTo(x - tk * 1.1, y - tk * .6, x - tk * .9, y - tk * 4)
+      ..lineTo(x + tk * .9, y - tk * 4)
+      ..quadraticBezierTo(x + tk * 1.1, y - tk * .6, x + tk * 3.4, y)
+      ..close();
+    return p;
+  }
+
+  /// A stone or a stump on the path at world [x]. Placed by the scene, which
+  /// keeps them clear of the lights.
+  Path pathStone(double x, int seed) {
+    final r = Random(seed);
+    final p = Path();
+    final y = ground(x) + 2 * u;
+    if (r.nextDouble() < .75) {
+      _rock(p, x, y, (2.5 + r.nextDouble() * r.nextDouble() * 9) * u, r);
+    } else {
+      _stump(p, x, y, (6 + r.nextDouble() * 5) * u, r);
     }
     return p;
   }
@@ -391,16 +402,45 @@ class WoodsGeometry {
     required double old,
   }) {
     final li = _index(l);
+    p0 = p;
+    _codeForest(p, l, x0, x1, r, li, crowns: crowns, old: old);
+    _shrubs(p, l, x0, x1, r);
+    _floor(p, l, x0, x1, r);
+  }
+
+  void _codeForest(
+    Path p,
+    WoodsLayer l,
+    double x0,
+    double x1,
+    Random r,
+    int li, {
+    required double crowns,
+    required double old,
+  }) {
     final hMin = l.height[0], hMax = l.height[1];
     // Start a little before the chunk so its left edge is covered too.
+    var prevK = -1.0;
     var x = x0 - r.nextDouble() * h * hMax * .1;
     while (x < x1) {
       final grove =
           _noise(li, x / (240 * u)) * .6 + _noise(li + 20, x / (90 * u)) * .4;
-      final k = (.1 + .6 * grove + .3 * r.nextDouble()).clamp(0.0, 1.0);
+      if (grove < l.clearings) {
+        x += 10 * u;
+        prevK = -1;
+        continue;
+      }
+      var k = (.1 + .6 * grove + .3 * r.nextDouble()).clamp(0.0, 1.0);
+      // Neighbours of the same height merge into one shape: keep them apart.
+      if ((k - prevK).abs() < .2) {
+        k = k >= prevK ? k + .2 : k - .2;
+        if (k > 1 || k < 0) k = k > 1 ? prevK - .2 : prevK + .2;
+        k = k.clamp(0.0, 1.0);
+      }
+      prevK = k;
       final th = h * (hMin + (hMax - hMin) * k);
       final y = ridge(l, x) + 3 * u;
-      double tw;
+      var tw = 0.0;
       final roll = r.nextDouble();
       if (roll < old) {
         final oh = h * (.45 + r.nextDouble() * .15);
@@ -409,29 +449,181 @@ class WoodsGeometry {
       } else if (roll < old + crowns) {
         _crown(p, x, y, th * .8, th * .55, r);
         tw = th * .55;
+      } else if (_odd(l, x, y, th, r, out: (v) => tw = v)) {
+        // Drawn by _odd: a dead snag or a young spruce.
       } else {
         // Close trees are stouter: thicker trunks, broader crowns.
-        final stout = l.crown < .55 ? 1.6 : (l.crown < .8 ? 1.25 : 1.0);
+        final stout = l.crown < .75 ? 1.6 : (l.crown < .85 ? 1.25 : 1.0);
+        // Each tree its own crown: some branch almost to the ground, some lift
+        // theirs higher.
+        final crown = l.crown < .9
+            ? (l.crown * (.85 + r.nextDouble() * .35)).clamp(.4, .94)
+            : l.crown;
         tw =
             th *
             l.crown *
-            (.21 + r.nextDouble() * .07) *
-            (stout > 1.5 ? 1.3 : (stout > 1.2 ? 1.5 : 1.15));
-        _spire(
+            (.24 + r.nextDouble() * .06) *
+            (stout > 1.2 ? 1.9 : 1.5) *
+            (.95 + r.nextDouble() * .3);
+        final half = _spruce(
           p,
           x,
           y,
           th,
-          tw,
           r,
-          crown: l.crown,
-          trunk: l.crown < .8
-              ? th * (.016 + r.nextDouble() * .006) * stout
-              : null,
+          crown: crown,
+          trunk: th * (.016 + r.nextDouble() * .006) * stout,
         );
+        // Spacing in the same measure as before: tw was about 1.7 half-widths.
+        tw = half * 1.7;
       }
       x += tw * (l.gap[0] + r.nextDouble() * (l.gap[1] - l.gap[0]));
     }
+  }
+
+  /// Scale of things on the forest floor per layer (1 = the nearest).
+  static const _floorScale = {'deep forest': .62};
+
+  /// Not every tree is a full-grown spruce: about one in six is a dead snag
+  /// or a young spruce. Returns false to draw a spruce instead.
+  bool _odd(
+    WoodsLayer l,
+    double x,
+    double y,
+    double th,
+    Random r, {
+    required void Function(double) out,
+  }) {
+    if (!_floorScale.containsKey(l.name)) return false;
+    final v = r.nextDouble();
+    final tw =
+        th * (.016 + r.nextDouble() * .006) * (l.crown < .75 ? 1.6 : 1.25);
+    if (v < .07) {
+      final sh = th * (.45 + r.nextDouble() * .35);
+      _snag(p0!, x, y, sh, max(tw, 1.2 * u), r);
+      out(sh * .22);
+      return true;
+    }
+    if (v < .16) {
+      final yh = th * (.28 + r.nextDouble() * .2);
+      _spruce(p0!, x, y, yh, r);
+      out(yh * .3);
+      return true;
+    }
+    return false;
+  }
+
+  // The path being built, for _odd (set by _codeForest).
+  Path? p0;
+
+  /// A dead tree: broken off, a few bare branches reaching up. Clockwise.
+  void _snag(Path p, double x, double y, double h, double tw, Random r) {
+    final lean = (r.nextDouble() - .5) * h * .06;
+    final top = y - h;
+    p
+      ..moveTo(x - tw * 1.8, y + 4 * u)
+      ..lineTo(x - tw, y - h * .03)
+      ..lineTo(x - tw * .6 + lean, top + h * .06)
+      ..lineTo(x - tw * .2 + lean, top - h * .03)
+      ..lineTo(x + tw * .1 + lean, top + h * .04)
+      ..lineTo(x + tw * .4 + lean, top)
+      ..lineTo(x + tw * .65 + lean, top + h * .08)
+      ..lineTo(x + tw, y - h * .03)
+      ..lineTo(x + tw * 1.8, y + 4 * u)
+      ..close();
+    final n = 3 + r.nextInt(3);
+    for (var i = 0; i < n; i++) {
+      final by = top + h * (.12 + r.nextDouble() * .6);
+      final side = i.isEven ? 1.0 : -1.0;
+      // Short, stout stubs: long thin ones read as blades across the trees.
+      final len = min(h * (.04 + r.nextDouble() * .05), tw * 5);
+      final th = tw * .45;
+      final a = Offset(x + side * tw * .2, by + th);
+      final b = Offset(x + side * tw * .2, by - th);
+      final tip = Offset(
+        x + side * (tw + len),
+        by - len * (.5 + r.nextDouble() * .5),
+      );
+      if (side > 0) {
+        p
+          ..moveTo(b.dx, b.dy)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(a.dx, a.dy)
+          ..close();
+      } else {
+        p
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(b.dx, b.dy)
+          ..close();
+      }
+    }
+  }
+
+  /// The forest floor: bushes, fallen logs, fern clumps and stumps between
+  /// the trees, so the forest grows out of the ground instead of standing on
+  /// a line.
+  void _floor(Path p, WoodsLayer l, double x0, double x1, Random r) {
+    final k = _floorScale[l.name];
+    if (k == null) return;
+    var x = x0 - 40 * u * k;
+    while (x < x1 + 40 * u * k) {
+      final y = ridge(l, x) + 3 * u;
+      final v = r.nextDouble();
+      if (v < .5) {
+        // A bush: a few overlapping rounded masses.
+        final n = 3 + r.nextInt(4);
+        for (var i = 0; i < n; i++) {
+          final bw = (14 + r.nextDouble() * 22) * u * k;
+          final bh = bw * (.55 + r.nextDouble() * .3);
+          final bx =
+              x + (i - n / 2) * bw * .45 + (r.nextDouble() - .5) * 6 * u * k;
+          p.addOval(
+            Rect.fromCenter(
+              center: Offset(bx, y - bh * .35),
+              width: bw,
+              height: bh,
+            ),
+          );
+        }
+      } else if (v < .65) {
+        // A fallen log, a little tilted, broken at one end.
+        final len = (60 + r.nextDouble() * 70) * u * k;
+        final th = (5 + r.nextDouble() * 4) * u * k;
+        final tilt = (r.nextDouble() - .5) * th * 1.2;
+        p
+          ..moveTo(x, y - th * .2)
+          ..lineTo(x + th * .2, y - th + tilt * .1)
+          ..lineTo(x + len - th, y - th - tilt)
+          ..lineTo(x + len - th * .4, y - th * 1.5 - tilt)
+          ..lineTo(x + len, y - th * .7 - tilt)
+          ..lineTo(x + len - th * .3, y + 2 * u - tilt * .5)
+          ..lineTo(x + th * .2, y + 2 * u)
+          ..close();
+        x += len * .6;
+      } else if (v < .9) {
+        // A fern clump: blades fanning out and arching over.
+        final fh = (16 + r.nextDouble() * 18) * u * k;
+        final n = 7 + r.nextInt(5);
+        for (var i = 0; i < n; i++) {
+          final t = i / (n - 1) - .5;
+          _blade(
+            p,
+            x + t * fh * .3,
+            y,
+            fh * (1 - t.abs() * .5),
+            t * fh * 1.6,
+            (1.2 + r.nextDouble()) * u * k,
+          );
+        }
+      } else {
+        _stump(p, x, y, (6 + r.nextDouble() * 6) * u * k, r);
+      }
+      x += (30 + r.nextDouble() * 90) * u * k;
+    }
+  }
+
+  void _shrubs(Path p, WoodsLayer l, double x0, double x1, Random r) {
     if (l.shrubs > 0) {
       final s = h * l.shrubs;
       var sx = x0 - s;
@@ -450,115 +642,77 @@ class WoodsGeometry {
     }
   }
 
-  /// Slender spire, Alto-like: a tall narrow cone with a slightly ragged edge
-  /// and a small lean. Clockwise: tip, right edge down, trunk, left edge up.
-  /// [crown]: the part of the height that is crown (tall forest pines have a
-  /// long bare trunk below it). [trunk]: half-width of the trunk.
-  void _spire(
+  /// The spruce silhouettes, each scaled to height 1 with the foot of its
+  /// trunk at (0, 0). Parsed once.
+  /// Each as drawn and mirrored, both wound clockwise like every other shape
+  /// in a layer (a mirrored copy wound the other way would cancel a
+  /// neighbour where they overlap and punch a hole), and its aspect.
+  static final List<(Path, Path, double)> _spruces = [
+    for (final d in spruceSvgPaths) _normalised(parseSvgContours(d)),
+  ];
+
+  static (Path, Path, double) _normalised(List<List<Offset>> cs) {
+    // The shapes have no holes: every contour is a solid piece.
+    final cw = [
+      for (final c in cs) contourArea(c) > 0 ? c : c.reversed.toList(),
+    ];
+    final pts = cw.expand((c) => c);
+    final x0 = pts.map((o) => o.dx).reduce(min);
+    final x1 = pts.map((o) => o.dx).reduce(max);
+    final y0 = pts.map((o) => o.dy).reduce(min);
+    final y1 = pts.map((o) => o.dy).reduce(max);
+    final k = 1 / (y1 - y0), mid = (x0 + x1) / 2;
+    Offset norm(Offset o) => Offset((o.dx - mid) * k, (o.dy - y1) * k);
+    final mirrored = [for (final c in cw) c.reversed.toList()];
+    return (
+      contoursToPath(cw, norm),
+      contoursToPath(mirrored, (o) {
+        final n = norm(o);
+        return Offset(-n.dx, n.dy);
+      }),
+      (x1 - x0) / (y1 - y0),
+    );
+  }
+
+  /// A spruce from the silhouettes: one of the shapes, mirrored or not, a
+  /// little wider or narrower. [crown] below 1 lifts the crown onto a bare
+  /// trunk of half-width [trunk]. Returns the crown's half-width.
+  double _spruce(
     Path p,
     double x,
     double y,
     double h,
-    double w,
     Random r, {
-    double crown = .93,
+    double crown = 1,
     double? trunk,
   }) {
-    final lean = (r.nextDouble() - .5) * w * .3;
-    final crownBottom = y - h * (1 - crown);
-    final top = y - h;
-    final cl = h * crown;
-    // Big trees are tiered like spruces: each whorl of branches juts out and
-    // droops, then the outline steps back in. Each side has its own lengths,
-    // so a tree is never a clean cone (stacked cones read as pencils).
-    final tiered = h > 60 * u;
-    final n = tiered ? 6 + r.nextInt(4) : 6 + r.nextInt(5);
-    List<Offset> side(double s) {
-      final pts = <Offset>[];
-      for (var i = 1; i <= n; i++) {
-        final t = i / n;
-        final cy = top + (crownBottom - top) * t;
-        final cx = x + lean * (1 - t);
-        if (tiered) {
-          final hw = w * .5 * pow(t, .8) * (.7 + r.nextDouble() * .45);
-          final step = cl / n;
-          final tipY = cy + step * (.25 + r.nextDouble() * .2);
-          pts.add(Offset(cx + s * hw, tipY));
-          if (i < n) {
-            pts.add(
-              Offset(
-                cx + s * hw * (.55 + r.nextDouble() * .15),
-                tipY + step * .08,
-              ),
-            );
-          }
-        } else {
-          var hw = w * .5 * pow(t, 1.05);
-          // Alternating: branch tips out, between them a bit in.
-          hw *= i.isOdd ? 1.0 : .8 + r.nextDouble() * .1;
-          pts.add(Offset(cx + s * hw, cy + (i.isOdd ? h * .012 : 0)));
-        }
-      }
-      return pts;
+    final (asDrawn, mirrored, aspect) = _spruces[r.nextInt(_spruces.length)];
+    final shape = r.nextBool() ? asDrawn : mirrored;
+    final ch = h * crown;
+    final sx = ch * (.85 + r.nextDouble() * .3);
+    // The crown's own short trunk stands on top of the bare one.
+    final foot = y - (h - ch);
+    final m = Float64List(16)
+      ..[0] = sx
+      ..[5] = ch
+      ..[10] = 1
+      ..[12] = x
+      ..[13] = foot
+      ..[15] = 1;
+    p.addPath(shape, Offset.zero, matrix4: m);
+    if (crown < 1) {
+      final tw = trunk ?? ch * .02;
+      // Clockwise: up the left side, across the top, down the right.
+      p
+        ..moveTo(x - tw * 1.7, y + 4 * u)
+        ..lineTo(x - tw, y - h * .015)
+        ..lineTo(x - tw * .7, foot - ch * .12)
+        ..lineTo(x + tw * .7, foot - ch * .12)
+        ..lineTo(x + tw, y - h * .015)
+        ..lineTo(x + tw * 1.7, y + 4 * u)
+        ..close();
     }
-
-    final right = side(1), left = side(-1);
-    p.moveTo(x + lean, top);
-    for (final o in right) {
-      p.lineTo(o.dx, o.dy);
-    }
-    final tw = trunk ?? max(w * .07, .8 * u);
-    final flare = trunk == null ? 2.6 : 1.7;
-    // A raised crown gets a ragged underside (drooping branch tips), not a
-    // flat cut.
-    // Tiered crowns already droop at the bottom; an extra underside would
-    // cross their whorls and punch holes (non-zero fill).
-    final raised = crown < .8 && !tiered;
-    if (raised) {
-      p.lineTo(x + w * .3, crownBottom - cl * .09);
-      p.lineTo(x + w * .24, crownBottom - cl * .02);
-      p.lineTo(x + w * .12, crownBottom - cl * .1);
-    }
-    // The trunk tapers a little towards the crown.
-    p.lineTo(x + tw * .7, crownBottom);
-    p.lineTo(x + tw, y - h * .015);
-    p.lineTo(x + tw * flare, y + 4 * u);
-    p.lineTo(x - tw * flare, y + 4 * u);
-    p.lineTo(x - tw, y - h * .015);
-    p.lineTo(x - tw * .7, crownBottom);
-    if (raised) {
-      p.lineTo(x - w * .12, crownBottom - cl * .1);
-      p.lineTo(x - w * .24, crownBottom - cl * .02);
-      p.lineTo(x - w * .3, crownBottom - cl * .09);
-    }
-    for (final o in left.reversed) {
-      p.lineTo(o.dx, o.dy);
-    }
-    p.close();
-    // A long bare trunk gets a few dead branch stubs, up and out.
-    if (crown < .55) {
-      final stubs = 1 + r.nextInt(2);
-      for (var s = 0; s < stubs; s++) {
-        final sy =
-            crownBottom + (y - crownBottom) * (.08 + r.nextDouble() * .5);
-        final side = r.nextBool() ? 1.0 : -1.0;
-        final len = tw * (1.2 + r.nextDouble() * 1.3);
-        final th = tw * .3;
-        final a = Offset(x + side * tw * .3, sy + th);
-        final b = Offset(x + side * tw * .3, sy - th);
-        final tip = Offset(x + side * (tw * .7 + len), sy - len * .45);
-        if (side > 0) {
-          p.moveTo(b.dx, b.dy);
-          p.lineTo(tip.dx, tip.dy);
-          p.lineTo(a.dx, a.dy);
-        } else {
-          p.moveTo(a.dx, a.dy);
-          p.lineTo(tip.dx, tip.dy);
-          p.lineTo(b.dx, b.dy);
-        }
-        p.close();
-      }
-    }
+    return sx * aspect / 2;
   }
 
   /// Leafy crown: an irregular blob on a tapered, forked trunk.

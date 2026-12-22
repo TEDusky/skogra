@@ -39,7 +39,55 @@ class LightKind {
   bool get isRare => rarity == Rarity.rare || rarity == Rarity.extremelyRare;
 }
 
+/// The light set (direction A): the pilgrim's marks, things the wanderer made
+/// or left on the way. All warm fire; the rarer, the more work.
 const lightKinds = <LightKind>[
+  LightKind(
+    id: 'lantern',
+    name: 'Lantern on a stake',
+    rarity: Rarity.extremelyCommon,
+    weight: 45,
+    color: Color(0xFFFFB662),
+    reach: 1.0,
+    emitterY: -79,
+    flicker: .3,
+  ),
+  LightKind(
+    id: 'candle',
+    name: 'Candle in a jar',
+    rarity: Rarity.uncommon,
+    weight: 10,
+    color: Color(0xFFFFC877),
+    reach: .8,
+    emitterY: -34,
+    flicker: .5,
+  ),
+  LightKind(
+    id: 'hanging',
+    name: 'Lantern on a branch',
+    rarity: Rarity.extremelyCommon,
+    weight: 40,
+    color: Color(0xFFFFAD5A),
+    reach: 1.05,
+    emitterY: -83,
+    flicker: .3,
+  ),
+  LightKind(
+    id: 'tent',
+    name: 'Tent lit from inside',
+    rarity: Rarity.rare,
+    weight: 5,
+    color: Color(0xFFFFB070),
+    reach: 1.2,
+    emitterY: -22,
+    flicker: .2,
+  ),
+];
+
+/// Earlier sets, no longer picked for new lights: kept so lights placed with
+/// them still draw. The rest of the first set, and direction B (the forest
+/// wakes up).
+const legacyLightKinds = <LightKind>[
   LightKind(
     id: 'lamp',
     name: 'Trail lamp',
@@ -51,16 +99,6 @@ const lightKinds = <LightKind>[
     rays: 6,
   ),
   LightKind(
-    id: 'lantern',
-    name: 'Hanging lantern',
-    rarity: Rarity.common,
-    weight: 15,
-    color: Color(0xFFFFA64D),
-    reach: .95,
-    emitterY: -77,
-    rays: 5,
-  ),
-  LightKind(
     id: 'torch',
     name: 'Torch',
     rarity: Rarity.common,
@@ -69,62 +107,6 @@ const lightKinds = <LightKind>[
     reach: 1.0,
     emitterY: -47,
     flicker: 1,
-  ),
-  LightKind(
-    id: 'campfire',
-    name: 'Campfire',
-    rarity: Rarity.uncommon,
-    weight: 5,
-    color: Color(0xFFFF8A3D),
-    reach: 1.25,
-    emitterY: -8,
-    flicker: 1,
-  ),
-  LightKind(
-    id: 'candle',
-    name: 'Candle in a jar',
-    rarity: Rarity.uncommon,
-    weight: 5,
-    color: Color(0xFFFFD58A),
-    reach: .7,
-    emitterY: -21,
-    flicker: .5,
-  ),
-  LightKind(
-    id: 'fireflies',
-    name: 'Swarm of fireflies',
-    rarity: Rarity.uncommon,
-    weight: 5,
-    color: Color(0xFFD6F07A),
-    reach: .85,
-    emitterY: -26,
-  ),
-  LightKind(
-    id: 'mushrooms',
-    name: 'Glowing mushrooms',
-    rarity: Rarity.uncommon,
-    weight: 5,
-    color: Color(0xFF56E6C8),
-    reach: .8,
-    emitterY: -14,
-  ),
-  LightKind(
-    id: 'moss',
-    name: 'Luminous moss',
-    rarity: Rarity.uncommon,
-    weight: 5,
-    color: Color(0xFF86E3A6),
-    reach: .75,
-    emitterY: -11,
-  ),
-  LightKind(
-    id: 'tent',
-    name: 'Glowing tent',
-    rarity: Rarity.rare,
-    weight: 4,
-    color: Color(0xFFFFB070),
-    reach: 1.2,
-    emitterY: -10,
   ),
   LightKind(
     id: 'shrine',
@@ -147,15 +129,65 @@ const lightKinds = <LightKind>[
     rays: 4,
   ),
   LightKind(
-    id: 'cabin',
-    name: 'Cabin window',
-    rarity: Rarity.extremelyRare,
-    weight: 3,
-    color: Color(0xFFFFD27A),
-    reach: 1.35,
-    emitterY: -16,
-    rays: 7,
+    id: 'fireflies',
+    name: 'Fireflies',
+    rarity: Rarity.extremelyCommon,
+    weight: 30,
+    color: Color(0xFFE2F07E),
+    reach: 1.05,
+    emitterY: -42,
+  ),
+  LightKind(
+    id: 'mushrooms',
+    name: 'Glowing mushrooms',
+    rarity: Rarity.common,
+    weight: 20,
+    color: Color(0xFF8CF0AE),
+    reach: .9,
+    emitterY: -20,
+  ),
+  LightKind(
+    id: 'moss',
+    name: 'Luminous moss',
+    rarity: Rarity.common,
+    weight: 20,
+    color: Color(0xFFB4EC7C),
+    reach: .85,
+    emitterY: -14,
+  ),
+  LightKind(
+    id: 'flowers',
+    name: 'Glowing bellflowers',
+    rarity: Rarity.uncommon,
+    weight: 12,
+    color: Color(0xFFEDF2B4),
+    reach: .9,
+    emitterY: -24,
+  ),
+  LightKind(
+    id: 'wisp',
+    name:
+        'Will-o'
+        '-the-wisp',
+    rarity: Rarity.uncommon,
+    weight: 10,
+    color: Color(0xFFBDF5D8),
+    reach: 1.0,
+    emitterY: -52,
+    flicker: .25,
+  ),
+  LightKind(
+    id: 'hollow',
+    name: 'Hollow tree',
+    rarity: Rarity.rare,
+    weight: 8,
+    color: Color(0xFFD6F08C),
+    reach: 1.25,
+    emitterY: -20,
+    rays: 5,
   ),
 ];
 
-final lightKindById = {for (final k in lightKinds) k.id: k};
+final lightKindById = {
+  for (final k in [...lightKinds, ...legacyLightKinds]) k.id: k,
+};

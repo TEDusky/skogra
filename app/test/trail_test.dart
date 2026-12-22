@@ -23,7 +23,9 @@ void main() {
           greaterThanOrEqualTo(5),
           reason: 'at least 5 between rares',
         );
-        expect(k.id, isNot(last), reason: 'no same rare twice in a row');
+        if (lightKinds.where((k) => k.isRare).length > 1) {
+          expect(k.id, isNot(last), reason: 'no same rare twice in a row');
+        }
         last = k.id;
         sinceRare = 0;
         rares++;

@@ -38,10 +38,16 @@ void main() {
     for (var i = 0; i < 60 * 8; i++) {
       g.update(1 / 60);
       if (i % 20 == 0) g.onGameResize(size); // more rebuilds while walking
-      maxStep = (g.charX - last).abs() > maxStep ? (g.charX - last).abs() : maxStep;
+      maxStep = (g.charX - last).abs() > maxStep
+          ? (g.charX - last).abs()
+          : maxStep;
       last = g.charX;
     }
-    expect(g.charX, greaterThan(start + 390), reason: 'arrived past the new light');
+    expect(
+      g.charX,
+      greaterThan(start + 390),
+      reason: 'arrived past the new light',
+    );
     expect(maxStep, lessThan(10), reason: 'no frame moves more than a few dp');
   });
 }

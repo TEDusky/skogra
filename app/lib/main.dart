@@ -66,6 +66,16 @@ class _MainScreenState extends State<MainScreen> {
   DateTime? _downAt;
   bool? _vertical;
 
+  // Pinch: fingers on the screen, and the gap between two of them.
+  final _fingers = <int, Offset>{};
+  bool _pinching = false;
+  double? _gap;
+
+  double _fingerGap() {
+    final p = _fingers.values.take(2).toList();
+    return (p[0] - p[1]).distance;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -147,6 +157,19 @@ class _MainScreenState extends State<MainScreen> {
   // ---- pointer handling: pan with axis lock, fling, tap, hold-to-stop ----
 
   void _onDown(PointerDownEvent e) {
+    _fingers[e.pointer] = e.localPosition;
+    if (_fingers.length >= 2) {
+      // A second finger: pinch to zoom. Whatever the first one was doing
+      // (pan, hold) stops.
+      if (!_pinching && _vertical != null) {
+        game.endPan(0, 0, vertical: _vertical!);
+      }
+      _pinching = true;
+      _vertical = null;
+      _gap = _fingerGap();
+      _endHold();
+      return;
+    }
     _down = e.localPosition;
     _downAt = DateTime.now();
     _vertical = null;
@@ -165,6 +188,15 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _onMove(PointerMoveEvent e) {
+    _fingers[e.pointer] = e.localPosition;
+    if (_pinching) {
+      if (_fingers.length >= 2) {
+        final g = _fingerGap();
+        if (_gap != null && _gap! > 0) game.zoomBy(g / _gap!);
+        _gap = g;
+      }
+      return;
+    }
     _tracker.addPosition(e.timeStamp, e.localPosition);
     final d = e.localPosition - (_down ?? e.localPosition);
     if (_vertical == null && d.distance > 8) {
@@ -175,6 +207,17 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _onUp(PointerUpEvent e) {
+    _fingers.remove(e.pointer);
+    if (_pinching) {
+      // The pinch ends when the last finger lifts; no tap, no fling.
+      if (_fingers.isEmpty) {
+        _pinching = false;
+        _down = null;
+      } else {
+        _gap = null;
+      }
+      return;
+    }
     _endHold();
     final v = _tracker.getVelocity().pixelsPerSecond;
     if (_vertical != null) {
@@ -224,7 +267,11 @@ class _MainScreenState extends State<MainScreen> {
               onPointerDown: _onDown,
               onPointerMove: _onMove,
               onPointerUp: _onUp,
-              onPointerCancel: (_) => _endHold(),
+              onPointerCancel: (e) {
+                _fingers.remove(e.pointer);
+                if (_fingers.isEmpty) _pinching = false;
+                _endHold();
+              },
               child: GameWidget(game: game),
             ),
           ),

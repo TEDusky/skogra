@@ -13,7 +13,7 @@ Horizontal. A character walks along it and lights a light for every finished thi
 - Idle: stands just past the last light, at the end of the path.
 - Placing: walks from where it stands to the new spot and lights it.
 - Not controlled by the player. Tapping it does nothing. *(prototype)*
-- Who it is: just a character. A small dark silhouette, like the boy in Limbo. No name, no story, no customization.
+- Who it is: a pilgrim. A dark silhouette in a hooded cloak, only the eyes showing; a staff in the front hand with a small lantern hanging from its crook. The fire it carries is the fire it leaves: every light on the trail is lit from it. Its lantern gives a faint warm light that walks along. No name, no story, no customization. *(drawn in code)*
 
 ## A light
 
@@ -23,27 +23,23 @@ One receipt, drawn on the trail. Every receipt has exactly one light; no receipt
 
 Picked at random when the light is placed, then stored with the receipt. It never changes after that, also when the receipt is edited.
 
-| Light              | What it is                                              | Rarity          | Weight *(prototype)* |
-| ------------------ | ------------------------------------------------------- | --------------- | -------------------- |
-| Trail lamp         | Small pool of light marking the way.                    | Extremely common | 30                  |
-| Hanging lantern    | Warm light swinging from a branch.                      | Common          | 15                   |
-| Torch              | Flickering, adventurous, slightly wild.                 | Common          | 15                   |
-| Campfire           | A welcoming place to stop and rest.                     | Uncommon        | 5                    |
-| Candle in a jar    | Small, intimate light on a stump or rock.               | Uncommon        | 5                    |
-| Swarm of fireflies | Drifting points of light around ferns or water.         | Uncommon        | 5                    |
-| Glowing mushrooms  | Gentle fantasy light at the roots of trees.             | Uncommon        | 5                    |
-| Luminous moss      | A faint glow tracing stones or fallen logs.             | Uncommon        | 5                    |
-| Glowing tent       | Soft light through fabric; someone is resting inside.   | Rare            | 4                    |
-| Shrine candles     | A mysterious woodland shrine or offering.               | Rare            | 4                    |
-| Enchanted stone    | Ancient markings giving off a subtle glow.              | Rare            | 4                    |
-| Cabin window       | A glimpse of shelter deeper in the woods.               | Extremely rare  | 3                    |
+The pilgrim's marks: every light is something the wanderer made or left on the way. One family of materials (wood, iron, stone, glass, canvas) and one light, warm fire. Drawn as dark silhouettes; only the fire glows. Sized against the character: a lantern post nearly twice as tall, a tent a little taller. Rarer marks took more work. *(prototype)*
+
+| Light               | What it is                                                          | Rarity           | Weight *(prototype)* |
+| ------------------- | ------------------------------------------------------------------- | ---------------- | -------------------- |
+| Lantern on a stake  | A split stake with a lashed crossarm, a hurricane lantern on a hook. | Extremely common | 45                   |
+| Candle in a jar     | A jar with a burning candle, set on a cut stump.                    | Uncommon         | 10                   |
+| Lantern on a branch | A dead tree reaching over the path, a lantern on a rope from its arm. | Extremely common | 40                   |
+| Tent                | A ridge tent lit from inside through the canvas, door tied open.    | Rare             | 5                    |
+
+Earlier sets are no longer picked; lights already placed with them still draw. The rest of the first set (lamp, torch, shrine, stone), and "the forest wakes up" (fireflies, mushrooms, moss, bellflowers, will-o'-the-wisp, hollow tree). The forest lights may come back later as very rare surprises among the pilgrim's marks.
 
 Weights add up to 100, so they read as percent.
 
 **Rules for rare and extremely rare:**
 
 - After a rare or extremely rare light, the next **5–10** lights (random, picked when it is placed) are common or uncommon only.
-- The next rare or extremely rare after that cannot be the same kind as the last one.
+- The next rare or extremely rare after that cannot be the same kind as the last one (when there is more than one rare kind to choose from).
 - The rules apply when a light is placed. Deleting a receipt can bring two rares closer; that is fine.
 
 ## Order and position
@@ -102,4 +98,8 @@ First launch: dark woods, the character at the start of the path, no lights.
 
 ## Rendering *(prototype)*
 
-Dark silhouette layers, plus a radial gradient glow for each light drawn on top with additive blending. Proper "colour comes back around a light" (a shader that desaturates outside light radii) comes with the art pass. The prototype draws 3–4 kinds (trail lamp, hanging lantern, campfire, cabin window); the rest come with the art pass.
+Dark silhouette layers: far and near mountains, three layers of rolling hills, dense fog, then the path the wanderer walks on. The only trees stand on the path itself: now and then a big spruce (about one every two to three screens, never by a light), with stones and stumps between. Light falls on what is near it and fades with depth: the path and what stands on it take most of it, the low hills a little, the rest none. The fog lies between the hills and the path: the hills sink into it, and a light glows in it. Inside a light's reach, the edges of silhouettes that face it catch a thin line of light (rim light): the character, the light object, its board, the trees and stones on the path and the top of the path. That is what ties the wanderer, the light and the scene together.
+
+Big trees grow right by the path, about one every two screens, never next to a light or its board, so the wanderer walks among trees, not in front of a backdrop. Small stones and stumps lie along the path.
+
+One level of detail for everything: silhouettes with few, firm lines; no hairline detail.

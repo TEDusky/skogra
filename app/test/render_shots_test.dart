@@ -88,7 +88,10 @@ void main() {
 
     g = await make(10);
     g.place(
-      const TrailEntry(id: 'new-1', day: 20, kindId: 'cabin',
+      const TrailEntry(
+        id: 'new-1',
+        day: 20,
+        kindId: 'tent',
         tag: 'flat',
         label: 'Sorted the winter clothes',
       ),

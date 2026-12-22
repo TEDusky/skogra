@@ -63,9 +63,9 @@ class SignArt {
     // Wood: ink in the dark, warm brown where the light falls on it.
     final l = dim ? 0.0 : lit.clamp(0.0, 1.0);
     final tint = mixColor(const Color(0xFF8A6040), light, .3);
-    final board = mixColor(Pal.objectInk, tint, l * .26);
-    final post = mixColor(Pal.objectInk, tint, l * .17);
-    final grain = mixColor(Pal.objectInk, tint, l * .08);
+    final board = mixColor(Pal.objectInk, tint, l * .09);
+    final post = mixColor(Pal.objectInk, tint, l * .05);
+    final grain = mixColor(Pal.objectInk, tint, l * .035);
 
     // Posts: a little uneven, pointed, sunk into the ground.
     final paint = Paint()..color = post;
@@ -111,9 +111,9 @@ class SignArt {
           Offset(-hw, 0),
           Offset(hw, 0),
           [
-            mixColor(Pal.objectInk, tint, l * .1),
+            mixColor(Pal.objectInk, tint, l * .03),
             board,
-            mixColor(Pal.objectInk, tint, l * .36),
+            mixColor(Pal.objectInk, tint, l * .12),
           ],
           [0, .55, 1],
         ),
@@ -141,7 +141,7 @@ class SignArt {
       );
     }
     // Nails where the plank meets the posts.
-    final nail = Paint()..color = mixColor(Pal.objectInk, light, l * .3);
+    final nail = Paint()..color = mixColor(Pal.objectInk, light, l * .1);
     for (final s in [-1.0, 1.0]) {
       c.drawCircle(Offset(s * px, -hh + 4.5 * u), .9 * u, nail);
       c.drawCircle(Offset(s * px, hh - 4.5 * u), .9 * u, nail);

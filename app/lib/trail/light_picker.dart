@@ -17,9 +17,13 @@ class LightPicker {
   String? lastRare;
 
   LightKind pick() {
+    // "Not the same rare twice" needs a second rare to choose; with only one
+    // (until the deer exists) it would block that one forever.
+    final severalRares = lightKinds.where((k) => k.isRare).length > 1;
     final allowed = [
       for (final k in lightKinds)
-        if (!k.isRare || (cooldown == 0 && k.id != lastRare)) k,
+        if (!k.isRare || (cooldown == 0 && (k.id != lastRare || !severalRares)))
+          k,
     ];
     final total = allowed.fold<int>(0, (s, k) => s + k.weight);
     var roll = random.nextInt(total);

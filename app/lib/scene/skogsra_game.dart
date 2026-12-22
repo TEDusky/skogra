@@ -11,6 +11,7 @@ import 'light_art.dart';
 import 'light_kinds.dart';
 import 'palette.dart';
 import 'sign_art.dart';
+import 'wanderer_art.dart';
 import 'woods.dart';
 
 /// The Main scene: sky with the clock on top, the trail in the woods below.
@@ -61,6 +62,35 @@ class SkogsraGame extends Game {
   double camX = 0, camXVel = 0;
   bool _draggingX = false;
   double? _camXTarget;
+
+  /// Zoom of the trail view (pinch): 1 = the designed size, below 1 shows
+  /// more of the trail. Eases to 1 on the way up to the timer.
+  double zoom = .8;
+  static const zoomMin = .45, zoomMax = 1.15;
+  double get _z => 1 + (zoom - 1) * camY.clamp(0.0, 1.0);
+
+  /// The point the woods are zoomed about: the middle of the path.
+  Offset get _anchor =>
+      Offset(w * .5, h * pathLayer.base + _layerDy(pathLayer));
+
+  /// What of the woods is on screen, in unzoomed coordinates.
+  Rect get _view {
+    final a = _anchor, z = _z;
+    return Rect.fromLTRB(
+      a.dx - a.dx / z,
+      a.dy - a.dy / z,
+      a.dx + (w - a.dx) / z,
+      a.dy + (h - a.dy) / z,
+    );
+  }
+
+  Offset _toWorld(Offset p) => _anchor + (p - _anchor) / _z;
+
+  /// Pinch: multiply the zoom by [k]. Only on the trail.
+  void zoomBy(double k) {
+    if (camY < .9) return;
+    zoom = (zoom * k).clamp(zoomMin, zoomMax);
+  }
 
   // ---- animation ----
   double t = 0, runT = 0;
@@ -164,24 +194,27 @@ class SkogsraGame extends Game {
   /// Where the character stands past a light: clear of the object.
   double _standOff(String kindId) =>
       (const {
-                'cabin': 30.0,
-                'tent': 36.0,
-                'campfire': 18.0,
-                'lantern': 10.0,
-                'mushrooms': 22.0,
-                'moss': 25.0,
+                'tent': 50.0,
+                'lantern': 15.0,
+                'hanging': 11.0,
+                'mushrooms': 44.0,
+                'moss': 40.0,
+                'flowers': 32.0,
+                'wisp': 30.0,
+                'hollow': 50.0,
                 'shrine': 24.0,
                 'stone': 19.0,
-                'candle': 17.0,
-                'fireflies': 16.0,
+                'candle': 22.0,
+                'fireflies': 40.0,
                 'lamp': 9.0,
               }[kindId] ??
               8.0) *
           _objScale +
-      16 * u;
-  double get _camXMax => max(0.0, charX + w * .3 - w);
+      16 * _fu;
+  double get _camXMin => -_view.left;
+  double get _camXMax => max(_camXMin, charX + w * .3 - _view.right);
   double _camXFor(double x) =>
-      (x - w * .62).clamp(0.0, max(0.0, x + w * .3 - w));
+      (x - w * .62).clamp(_camXMin, max(_camXMin, x + w * .3 - _view.right));
 
   /// Adds a light: tag filter clears, camera goes down to the character, the
   /// character walks to the new spot and lights it.
@@ -214,7 +247,7 @@ class SkogsraGame extends Game {
     if (locked || camY < .9) return;
     _draggingX = true;
     _camXTarget = null;
-    camX = (camX - dx).clamp(-w * .1, _camXMax + w * .1);
+    camX = (camX - dx / _z).clamp(_camXMin - w * .1, _camXMax + w * .1);
   }
 
   void endPan(double vx, double vy, {required bool vertical}) {
@@ -248,13 +281,14 @@ class SkogsraGame extends Game {
   /// Index of the light at [p], or null. Tap area is at least 48 dp.
   int? lightAt(Offset p) {
     if (locked || camY < .9) return null;
+    p = _toWorld(p);
     for (var i = 0; i < xs.length; i++) {
       final sx = xs[i] - camX;
       if ((sx - p.dx).abs() > 200 * u) continue;
       final k = lightKindById[_entries[i].kindId]!;
       final gy = _screenGround(xs[i]);
       final cy = gy + k.emitterY * _objScale * .6;
-      if ((Offset(sx, cy) - p).distance < max(24.0, 34 * u)) return i;
+      if ((Offset(sx, cy) - p).distance < max(24.0, 34 * _fu)) return i;
       if (_signRect(i).inflate(6 * u).contains(p)) return i;
     }
     return null;
@@ -301,7 +335,7 @@ class SkogsraGame extends Game {
         camX += camXVel * dt;
         camXVel *= pow(.04, dt).toDouble();
         if (camXVel.abs() < 5) camXVel = 0;
-        final lo = 0.0, hi = _camXMax;
+        final lo = _camXMin, hi = _camXMax;
         if (camX < lo) camX += (lo - camX) * min(1, dt * 10);
         if (camX > hi) camX += (hi - camX) * min(1, dt * 10);
       }
@@ -326,13 +360,13 @@ class SkogsraGame extends Game {
         // Unhurried: ~110 dp/s, but never longer than 4.5 s for a long gap.
         p.speed ??= () {
           final d = (p.walkTo - charX).abs();
-          return d / (d / (110 * u)).clamp(1.0, 4.5);
+          return d / (d / (110 * _fu)).clamp(1.0, 4.5);
         }();
         final step = p.speed! * dt;
         final d = p.walkTo - charX;
         charFace = d >= 0 ? 1 : -1;
         charWalking = true;
-        charPhase += dt * min(20.0, p.speed! / (7 * u));
+        charPhase += dt * min(20.0, p.speed! / (7 * u * charFigure));
         if (d.abs() <= step) {
           charX = p.walkTo;
           charWalking = false;
@@ -381,7 +415,19 @@ class SkogsraGame extends Game {
 
   // ---------------------------------------------------------------- render
 
-  double get _objScale => 1.45 * u;
+  /// Size of the character and everything sized against it (lights, boards),
+  /// relative to the woods.
+  static const figure = 1.5;
+
+  /// Unit for figure-sized things.
+  double get _fu => u * figure;
+
+  double get _objScale => 1.45 * _fu;
+
+  /// The character on its own: sized against the trees (about a quarter of a
+  /// near tree), not against the lights.
+  static const charFigure = 1.8;
+  double get _charScale => 1.45 * u * charFigure;
 
   /// Vertical offset of a layer from its trail-view position.
   double _layerDy(WoodsLayer l) => (1 - camY) * trailTop * l.py;
@@ -397,49 +443,112 @@ class SkogsraGame extends Game {
 
     final visible = _visibleLights();
 
+    final props = _propsInView();
+
+    // Everything from here to the undergrowth is the zoomed woods.
+    final a = _anchor;
+    c.save();
+    c.translate(a.dx, a.dy);
+    c.scale(_z);
+    c.translate(-a.dx, -a.dy);
+
     // Unlit woods: each layer mixed from the horizon colour towards deep.
     for (var i = 0; i < woodsLayers.length; i++) {
       final l = woodsLayers[i];
-      _layer(c, l, Paint()..color = mixColor(sky[2], Pal.deep, l.depth));
+      final paint = Paint()..color = mixColor(sky[2], Pal.deep, l.depth);
+      if (l == pathLayer) {
+        _fog(c, mixColor(sky[2], const Color(0xFFFFFFFF), .04), .9);
+        _props(c, props, paint);
+      }
+      _layer(c, l, paint);
       if (l.mist) _mist(c, l, sky[2]);
     }
 
     // Light on surfaces: albedo × light colour, added inside each light's reach.
-    if (visible.any((v) => !v.dim && v.reach > 0)) {
-      final bounds = Offset.zero & Size(w, h);
+    final lit = visible.where((v) => !v.dim && v.reach > 0).toList();
+    final carried = _carriedLight();
+    if (lit.isNotEmpty || carried != null) {
+      final bounds = _view;
       c.saveLayer(bounds, Paint()..blendMode = BlendMode.plus);
       for (final l in woodsLayers) {
+        if (l == pathLayer) {
+          _fog(c, _fogAlbedo, .9);
+          _props(c, props, Paint()..color = _propAlbedo);
+        }
         if (l.lit) _layer(c, l, Paint()..color = l.albedo);
       }
       c.saveLayer(bounds, Paint()..blendMode = BlendMode.modulate);
-      for (final v in visible) {
-        if (v.dim || v.reach <= 0) continue;
+      for (final v in lit) {
         _lightMap(c, v);
+      }
+      if (carried != null) {
+        // The wanderer's own lantern: a small warm circle that walks along.
+        final R = w * .16;
+        c.drawCircle(
+          carried,
+          R,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..shader = Gradient.radial(
+              carried,
+              R,
+              [
+                _scale(_carriedColor, .55),
+                _scale(_carriedColor, .22),
+                const Color(0x00000000),
+              ],
+              [0, .4, 1],
+            ),
+        );
       }
       c.restore();
       c.restore();
+      for (final v in lit) {
+        _rimWoods(c, v, props);
+      }
     }
 
     if (debugGlow) _glows(c, visible);
     for (final v in visible) {
-      c.save();
-      c.translate(v.sx, v.gy + 1);
-      c.scale(_objScale);
       final emis = v.dim
           ? mixColor(v.kind.color, Pal.objectInk, .8)
           : v.kind.color;
-      LightArt.draw(
-        c,
-        v.kind.id,
-        t + v.sx * .001,
-        emis,
-        v.dim ? 1 : min(1, v.reveal * 1.6),
-      );
-      c.restore();
+      void draw() {
+        c.save();
+        c.translate(v.sx, v.gy + 1);
+        c.scale(_objScale);
+        LightArt.draw(
+          c,
+          v.kind.id,
+          t + v.sx * .001,
+          emis,
+          v.dim ? 1 : min(1, v.reveal * 1.6),
+        );
+        c.restore();
+      }
+
+      // Its own light catches the edges of the object that face it.
+      final body = _bodyOf[v.kind.id];
+      if (v.dim || body == null) {
+        draw();
+      } else {
+        final p = Offset(
+          v.sx + body.dx * _objScale,
+          v.gy + body.dy * _objScale,
+        );
+        _rimmed(
+          c,
+          Rect.fromCenter(center: p, width: w * .9, height: w * .9),
+          _rimOffset(p, v),
+          v.kind.color,
+          .85 * min(1.0, v.strength),
+          draw,
+        );
+      }
     }
 
     _signs(c, visible);
-    _character(c);
+    _character(c, lit);
     _sparksDraw(c);
     _layer(
       c,
@@ -453,16 +562,18 @@ class SkogsraGame extends Game {
       undergrowthLayer,
       Paint()..color = mixColor(Pal.deep, const Color(0xFF000000), .6),
     );
+    c.restore();
     _vignette(c);
     _arrows(c);
   }
 
   List<_Visible> _visibleLights() {
     final out = <_Visible>[];
-    final base = w * .3;
+    // Bigger figures carry a little more light.
+    final base = w * .3 * (1 + (figure - 1) * .5);
     for (var i = 0; i < xs.length; i++) {
       final sx = xs[i] - camX;
-      if (sx < -w * .6 || sx > w * 1.6) continue;
+      if (sx < _view.left - w * .6 || sx > _view.right + w * .6) continue;
       final k = lightKindById[_entries[i].kindId]!;
       final reveal = _revealOf(i);
       final fl = k.flicker * (.05 * sin(t * 9 + i) + .03 * sin(t * 23 + i * 2));
@@ -686,27 +797,92 @@ class SkogsraGame extends Game {
     final shift = camX * l.px;
     c.save();
     c.translate(-shift, _layerDy(l));
-    for (final ch in geo.chunksFor(shift, shift + w)) {
+    final v = _view;
+    for (final ch in geo.chunksFor(shift + v.left, shift + v.right)) {
       c.drawPath(geo.chunk(l, ch), paint);
     }
     c.restore();
   }
 
-  /// A soft band of haze at the foot of a far layer, so the layers separate.
-  void _mist(Canvas c, WoodsLayer l, Color horizon) {
-    final y = h * l.base + _layerDy(l);
+  /// What the fog turns to in the light: it glows where a lantern stands.
+  static const _fogAlbedo = Color(0xFF6E6A5C);
+
+  /// Dense fog where the near forest used to be: a bank lying on the deep
+  /// forest's foot down to the path, with slow wisps drifting on top of it.
+  void _fog(Canvas c, Color col, double k) {
+    final top = h * woodsLayers.last.base + _layerDy(woodsLayers.last);
+    final foot = h * pathLayer.base + _layerDy(pathLayer);
+    final v = _view;
     c.drawRect(
-      Rect.fromLTRB(0, y - h * .02, w, y + h * .09),
+      Rect.fromLTRB(v.left, top - h * .2, v.right, foot + h * .02),
       Paint()
         ..shader = Gradient.linear(
-          Offset(0, y - h * .02),
-          Offset(0, y + h * .09),
+          Offset(0, top - h * .2),
+          Offset(0, foot + h * .02),
+          [
+            col.withValues(alpha: 0),
+            col.withValues(alpha: k * .4),
+            col.withValues(alpha: k * .88),
+            col.withValues(alpha: k * .92),
+          ],
+          [0, .38, .6, 1],
+        ),
+    );
+    // Wisps: soft ovals at the near forest's parallax, drifting with the wind.
+    const px = .8, step = 260.0;
+    final shift = camX * px - t * 6;
+    final i0 = ((shift + v.left) / step).floor() - 1;
+    final i1 = ((shift + v.right) / step).ceil() + 1;
+    for (var i = i0; i <= i1; i++) {
+      final r = Random(i * 7919 + 13);
+      final x = i * step + r.nextDouble() * step - shift;
+      final rw = step * (.7 + r.nextDouble() * .6);
+      final rh = h * (.035 + r.nextDouble() * .03);
+      final y =
+          top +
+          (foot - top) * (-.35 + r.nextDouble() * .6) +
+          sin(t * .2 + i) * h * .006;
+      final a = k * (.35 + r.nextDouble() * .3);
+      c.save();
+      c.translate(x, y);
+      c.scale(rw / rh, 1);
+      c.drawCircle(
+        Offset.zero,
+        rh,
+        Paint()
+          ..shader = Gradient.radial(
+            Offset.zero,
+            rh,
+            [
+              col.withValues(alpha: a),
+              col.withValues(alpha: a * .5),
+              col.withValues(alpha: 0),
+            ],
+            [0, .5, 1],
+          ),
+      );
+      c.restore();
+    }
+  }
+
+  /// A soft band of haze at the foot of a far layer, so the layers separate.
+  void _mist(Canvas c, WoodsLayer l, Color horizon) {
+    // Fog lying in the forest: thin up in the crowns, thickest among the
+    // trunks, gone just below the foot. The next layer stands out of it.
+    final y = h * l.base + _layerDy(l);
+    c.drawRect(
+      Rect.fromLTRB(_view.left, y - h * .24, _view.right, y + h * .08),
+      Paint()
+        ..shader = Gradient.linear(
+          Offset(0, y - h * .24),
+          Offset(0, y + h * .08),
           [
             horizon.withValues(alpha: 0),
-            horizon.withValues(alpha: .13),
+            horizon.withValues(alpha: l.mistA * .45),
+            horizon.withValues(alpha: l.mistA),
             horizon.withValues(alpha: 0),
           ],
-          [0, .45, 1],
+          [0, .5, .8, 1],
         ),
     );
   }
@@ -736,10 +912,10 @@ class SkogsraGame extends Game {
     );
     // A pool on the ground below the light: wide and flat, so the path
     // shows where the light falls.
-    final pool = Offset(v.sx, v.gy + 6 * u);
+    final pool = Offset(v.sx, v.gy + 3 * u);
     c.save();
     c.translate(pool.dx, pool.dy);
-    c.scale(1, .3);
+    c.scale(1, .22);
     c.drawCircle(
       Offset.zero,
       R * 1.05,
@@ -750,6 +926,188 @@ class SkogsraGame extends Game {
           R * 1.05,
           [_scale(col, .9 * k), _scale(col, .35 * k), const Color(0x00000000)],
           [0, .5, 1],
+        ),
+    );
+    c.restore();
+  }
+
+  // ------------------------------------------------- props on the path
+
+  /// What the props and stumps turn to in the light.
+  static const _propAlbedo = Color(0xFF8E9C66);
+
+  /// What stands on the path itself, in world coordinates: now and then a big
+  /// spruce, kept clear of the lights and their boards, and props and stumps.
+  /// The only trees in the scene.
+  List<Path> _propsInView() {
+    final out = <Path>[];
+    final v = _view;
+    final step = w * 1.3;
+    final a = ((camX + v.left - w * .5) / step).floor(),
+        b = ((camX + v.right + w * .5) / step).ceil();
+    for (var k = a; k <= b; k++) {
+      final r = Random(k * 7919 + 3);
+      if (r.nextDouble() > .5) continue;
+      final x = (k + .5) * step + (r.nextDouble() - .5) * step * .5;
+      if (x < w * .15) continue;
+      if (xs.any((lx) => x - lx > -230 * u && x - lx < 160 * u)) continue;
+      out.add(_giantCache.putIfAbsent(k, () => geo.giant(x, k * 31 + 7)));
+    }
+    // Stones and stumps along the path, small ones often, so the ground is a
+    // place, not a line. None under a light or its board.
+    final sStep = 120 * u;
+    final sa = ((camX + v.left - w * .2) / sStep).floor();
+    final sb = ((camX + v.right + w * .2) / sStep).ceil();
+    for (var k = sa; k <= sb; k++) {
+      final r = Random(k * 104729 + 11);
+      if (r.nextDouble() > .7) continue;
+      final x = (k + r.nextDouble()) * sStep;
+      if (xs.any((lx) => x - lx > -210 * u && x - lx < 70 * u)) continue;
+      out.add(_stoneCache.putIfAbsent(k, () => geo.pathStone(x, k * 17 + 5)));
+    }
+    return out;
+  }
+
+  final _stoneCache = <int, Path>{};
+  final _giantCache = <int, Path>{};
+
+  void _props(Canvas c, List<Path> props, Paint paint) {
+    if (props.isEmpty) return;
+    c.save();
+    c.translate(-camX, _layerDy(pathLayer));
+    for (final g in props) {
+      c.drawPath(g, paint);
+    }
+    c.restore();
+  }
+
+  // ------------------------------------------------------------ rim light
+
+  /// Width of the lit edge on a silhouette.
+  double get _rimW => 1.6 * u;
+
+  /// Where light comes from, as the shift of the occluding copy: away from
+  /// the light, so the edge facing it stays.
+  Offset _rimOffset(Offset p, _Visible v) {
+    final d = p - Offset(v.sx, v.ey);
+    final len = d.distance;
+    if (len < 1) return Offset(0, _rimW);
+    return d / len * _rimW;
+  }
+
+  /// Draws [draw], then the edges of the same shape that face the light, in
+  /// [col] at [a]: the shape, minus itself shifted by [off].
+  void _rimmed(
+    Canvas c,
+    Rect bounds,
+    Offset off,
+    Color col,
+    double a,
+    void Function() draw,
+  ) {
+    draw();
+    if (a < .02) return;
+    c.saveLayer(
+      bounds,
+      Paint()
+        ..colorFilter = ColorFilter.mode(
+          _rimColor(col).withValues(alpha: a.clamp(0.0, 1.0)),
+          BlendMode.srcIn,
+        ),
+    );
+    draw();
+    c.saveLayer(bounds, Paint()..blendMode = BlendMode.dstOut);
+    c.translate(off.dx, off.dy);
+    draw();
+    c.restore();
+    c.restore();
+  }
+
+  Color _rimColor(Color col) => mixColor(col, const Color(0xFFFFF4E0), .3);
+
+  /// The strongest light on point [p]: how much, and from which light.
+  (double, _Visible?) _lightOn(Offset p, List<_Visible> lit) {
+    var best = 0.0;
+    _Visible? from;
+    for (final v in lit) {
+      final d = (p - Offset(v.sx, v.ey)).distance;
+      final fall = (1 - d / (v.reach * 1.8)).clamp(0.0, 1.0);
+      final a = min(1.0, v.strength) * fall;
+      if (a > best) {
+        best = a;
+        from = v;
+      }
+    }
+    return (best, from);
+  }
+
+  /// Where on each light object its own light falls from: the middle of the
+  /// part that is not the light (post, trunk, stump), in object units.
+  static const _bodyOf = {
+    'lantern': Offset(-14, -55),
+    'hanging': Offset(-38, -70),
+    'candle': Offset(0, -12),
+    'lamp': Offset(0, -30),
+    'torch': Offset(0, -20),
+    'shrine': Offset(0, -15),
+    'stone': Offset(0, -20),
+  };
+
+  /// The trees by the path and the path itself catch light
+  /// on their edges near a light: trees on the side facing it, the ground
+  /// along its top.
+  void _rimWoods(Canvas c, _Visible v, List<Path> props) {
+    final center = Offset(v.sx, v.ey);
+    final R = v.reach;
+    final rect = Rect.fromCircle(center: center, radius: R).intersect(_view);
+    if (rect.isEmpty) return;
+    final col = _rimColor(v.kind.color);
+    final ink = Paint()..color = const Color(0xFF000000);
+    final t = _rimW;
+
+    void edges(void Function() draw, Offset off) {
+      c.saveLayer(
+        rect,
+        Paint()..colorFilter = ColorFilter.mode(col, BlendMode.srcIn),
+      );
+      draw();
+      c.saveLayer(rect, Paint()..blendMode = BlendMode.dstOut);
+      c.translate(off.dx, off.dy);
+      draw();
+      c.restore();
+      c.restore();
+    }
+
+    void sides(void Function() draw) {
+      for (final s in const [-1.0, 1.0]) {
+        c.save();
+        c.clipRect(
+          s < 0
+              ? Rect.fromLTRB(rect.left, rect.top, center.dx, rect.bottom)
+              : Rect.fromLTRB(center.dx, rect.top, rect.right, rect.bottom),
+        );
+        edges(draw, Offset(s * t, t * .3));
+        c.restore();
+      }
+    }
+
+    c.saveLayer(rect, Paint());
+    sides(() => _props(c, props, ink));
+    edges(() => _layer(c, pathLayer, ink), Offset(0, t * 1.2));
+    // Fades with distance from the light.
+    c.drawRect(
+      rect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = Gradient.radial(
+          center,
+          R,
+          [
+            _scale(const Color(0xFFFFFFFF), .95 * min(1.0, v.strength)),
+            _scale(const Color(0xFFFFFFFF), .45 * min(1.0, v.strength)),
+            const Color(0x00FFFFFF),
+          ],
+          [0, .45, 1],
         ),
     );
     c.restore();
@@ -829,19 +1187,33 @@ class SkogsraGame extends Game {
   double _signX(int i) {
     final e = _entries[i];
     // How far the object reaches to the left of its light, in object units.
-    const left = {'lantern': 28.0, 'campfire': 26.0, 'tent': 34.0};
+    const left = {
+      'lantern': 26.0,
+      'candle': 26.0,
+      'hanging': 54.0,
+      'tent': 72.0,
+      'fireflies': 44.0,
+      'mushrooms': 30.0,
+      'moss': 42.0,
+      'flowers': 32.0,
+      'wisp': 28.0,
+      'hollow': 48.0,
+    };
     final objHalf = left[e.kindId] != null
         ? left[e.kindId]! * _objScale
-        : _standOff(e.kindId) - 16 * u;
-    return xs[i] - objHalf - 10 * u - SignArt.size(e.id.hashCode, u).width / 2;
+        : _standOff(e.kindId) - 16 * _fu;
+    return xs[i] -
+        objHalf -
+        10 * _fu -
+        SignArt.size(e.id.hashCode, _fu).width / 2;
   }
 
   /// The board of light [i] on screen.
   Rect _signRect(int i) {
     final e = _entries[i];
     final x = _signX(i);
-    final sz = SignArt.size(e.id.hashCode, u);
-    final bottom = _screenGround(x) - SignArt.lift(u);
+    final sz = SignArt.size(e.id.hashCode, _fu);
+    final bottom = _screenGround(x) - SignArt.lift(_fu);
     return Rect.fromLTWH(
       x - camX - sz.width / 2,
       bottom - sz.height,
@@ -854,35 +1226,94 @@ class SkogsraGame extends Game {
     for (final v in vis) {
       final e = _entries[v.index];
       final board = _signRect(v.index);
-      if (board.right < -10 || board.left > w + 10) continue;
+      if (board.right < _view.left - 10 || board.left > _view.right + 10) {
+        continue;
+      }
       var lit = 0.0;
       if (v.reach > 0) {
         final d = (board.center - Offset(v.sx, v.ey)).distance;
         final fall = (1 - d / (v.reach * 1.3)).clamp(0.0, 1.0);
         lit = min(1.0, v.strength) * (.45 + .55 * fall);
       }
-      c.save();
-      c.translate(board.center.dx, _screenGround(_signX(v.index)) + 1);
-      SignArt.draw(
-        c,
-        u,
-        seed: e.id.hashCode,
-        light: v.kind.color,
-        lit: lit,
-        alpha: v.dim ? 1 : min(1, v.reveal * 1.6),
-        dim: v.dim,
-      );
-      c.restore();
+      void draw() {
+        c.save();
+        c.translate(board.center.dx, _screenGround(_signX(v.index)) + 1);
+        SignArt.draw(
+          c,
+          _fu,
+          seed: e.id.hashCode,
+          light: v.kind.color,
+          lit: lit,
+          alpha: v.dim ? 1 : min(1, v.reveal * 1.6),
+          dim: v.dim,
+        );
+        c.restore();
+      }
+
+      if (v.dim || v.reach <= 0) {
+        draw();
+      } else {
+        _rimmed(
+          c,
+          board.inflate(board.width),
+          _rimOffset(board.center, v),
+          v.kind.color,
+          lit,
+          draw,
+        );
+      }
     }
   }
 
-  void _character(Canvas c) {
+  static const _carriedColor = Color(0xFFFFB662);
+
+  /// Where the wanderer's lantern is on screen, or null when off screen.
+  Offset? _carriedLight() {
     final sx = charX - camX;
-    if (sx < -40 || sx > w + 40) return;
+    if (sx < _view.left - w * .3 || sx > _view.right + w * .3) return null;
+    final l = WandererArt.lanternAt(charPhase, charWalking, t);
+    return Offset(
+      sx + l.dx * charFace * _charScale,
+      _screenGround(charX) + 1.5 * u + l.dy * _charScale,
+    );
+  }
+
+  void _character(Canvas c, List<_Visible> lit) {
+    final sx = charX - camX;
+    if (sx < _view.left - 40 || sx > _view.right + 40) return;
+    final gy = _screenGround(charX) + 1.5 * u;
+    void draw() {
+      c.save();
+      c.translate(sx, gy);
+      c.scale(_charScale);
+      WandererArt.draw(c, charPhase, charWalking, t, face: charFace);
+      c.restore();
+    }
+
+    // The nearest light outlines the side of the wanderer facing it.
+    final body = Offset(sx, gy - 24 * _charScale);
+    final (a, from) = _lightOn(body, lit);
+    if (from == null) {
+      draw();
+    } else {
+      _rimmed(
+        c,
+        Rect.fromCenter(
+          center: body,
+          width: 80 * _charScale,
+          height: 80 * _charScale,
+        ),
+        _rimOffset(body, from),
+        from.kind.color,
+        min(1.0, a * 2.2),
+        draw,
+      );
+    }
+    // The glow of its own lantern, once, on top.
     c.save();
-    c.translate(sx, _screenGround(charX) + 1.5 * u);
-    c.scale(_objScale);
-    LightArt.character(c, charPhase, charWalking, t, face: charFace);
+    c.translate(sx, gy);
+    c.scale(_charScale);
+    WandererArt.draw(c, charPhase, charWalking, t, face: charFace, halo: true);
     c.restore();
   }
 
@@ -917,12 +1348,14 @@ class SkogsraGame extends Game {
                   10) %
               (h + 10) -
           5;
+      // Flakes fall in screen space, whatever the zoom: same size, everywhere.
+      final q = _toWorld(Offset(x, y));
       var a = .16 + .12 * f.depth;
       var col = Pal.snow;
       // Flakes catch the light near a source.
       for (final v in vis) {
         if (v.dim) continue;
-        final d = (Offset(x, y) - Offset(v.sx, v.ey)).distance;
+        final d = (q - Offset(v.sx, v.ey)).distance;
         if (d < v.reach * 1.2) {
           final k = (1 - d / (v.reach * 1.2)) * v.strength.clamp(0, 1);
           a = max(a, .16 + .75 * k);
@@ -930,7 +1363,7 @@ class SkogsraGame extends Game {
         }
       }
       p.color = col.withValues(alpha: a.clamp(0, 1));
-      c.drawCircle(Offset(x, y), (.6 + f.depth * .9) * u, p);
+      c.drawCircle(q, (.6 + f.depth * .9) * u / _z, p);
     }
   }
 
