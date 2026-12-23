@@ -96,6 +96,22 @@ class SkogsraGame extends Game {
   double t = 0, runT = 0;
   double charX = 0, charPhase = 0, charFace = 1;
   bool charWalking = false;
+
+  /// 0 standing to 1 on the move (eases, so the gait settles), and the
+  /// pace in the wanderer's own units a second.
+  double charGo = 0, charSpeed = 0;
+
+  /// How far the lantern is held up (0..1).
+  double charRaise = 0;
+
+  /// Turning goes at a steady pace from 1 (right) to -1 (left); the shown
+  /// turn eases in and out of the side views.
+  double _yawLin = 1;
+  double get _yaw => sin(_yawLin * pi / 2);
+
+  /// Standing, now and then it turns to look back at the last light.
+  double _idleT = 0, _nextLook = 10;
+  final _rnd = Random(11);
   _Placing? _placing;
   final _sparks = <_Spark>[];
   late final List<_Flake> _snow;
@@ -224,6 +240,8 @@ class SkogsraGame extends Game {
     xs = layout.positions(_entries);
     _levelGround();
     charX = _restX(_entries.length);
+    charRaise = 0;
+    charFace = 1;
     if (!keepCamera) {
       camX = _homeCamX(xs.length - 1);
       camXVel = 0;
@@ -350,6 +368,9 @@ class SkogsraGame extends Game {
   /// character walks to the new spot and lights it.
   void place(TrailEntry e) {
     if (_placing != null) return;
+    charRaise = 0;
+    charFace = 1;
+    _idleT = 0;
     filterTag = null;
     _entries.add(e);
     final from = charX;
@@ -470,6 +491,19 @@ class SkogsraGame extends Game {
     }
 
     runT += ((running ? 1 : 0) - runT) * min(1, dt * 1.4);
+    charGo += ((charWalking ? 1 : 0) - charGo) * min(1, dt * 7);
+    _yawLin += (charFace - _yawLin).clamp(-dt * 6, dt * 6);
+    if (_placing == null && _entries.isNotEmpty) {
+      _idleT += dt;
+      if (_idleT > _nextLook) {
+        // Back at the light for a couple of seconds, then on again.
+        charFace = -charFace;
+        _idleT = 0;
+        _nextLook = charFace < 0
+            ? 2.2 + _rnd.nextDouble() * 1.6
+            : 12 + _rnd.nextDouble() * 10;
+      }
+    }
 
     if (running) camYTarget = 0;
     // Slightly overdamped spring, no bounce. Down to the woods is a journey
@@ -555,30 +589,104 @@ class SkogsraGame extends Game {
         final d = p.walkTo - charX;
         charFace = d >= 0 ? 1 : -1;
         charWalking = true;
-        charPhase += dt * min(20.0, p.pace / (7 * u * charFigure));
+        charSpeed = p.pace / _charScale;
+        charPhase += dt * pi * WandererArt.cadence(charSpeed);
         if (d.abs() <= step) {
           charX = p.walkTo;
           charWalking = false;
           charFace = -1; // turns to the light
-          p.next(_Phase.light);
+          p.next(_Phase.reach);
         } else {
           charX += step * d.sign;
         }
         _followWalk(p, dt);
+      case _Phase.reach:
+        // Turned to the light, it holds the lantern up towards it.
+        _springCam(_homeCamX(p.index), dt);
+        charRaise = _ease((p.time - .2) / .45);
+        if (p.time > .75) {
+          p.sparkFrom = _lanternWorld();
+          p.next(_Phase.spark);
+        }
+      case _Phase.spark:
+        // A flame leaves the lantern and flies over to the new light.
+        _springCam(_homeCamX(p.index), dt);
+        final s = _sparkAt(p);
+        if (s != null) {
+          final k = lightKindById[_entries[p.index].kindId]!;
+          for (var n = 0; n < 2; n++) {
+            _sparks.add(
+              _Spark(
+                s,
+                Offset(_rnd.nextDouble() - .5, _rnd.nextDouble() - .2) * 14 * u,
+                .3 + _rnd.nextDouble() * .3,
+                k.color,
+              ),
+            );
+          }
+        }
+        if (p.time > _sparkTime) p.next(_Phase.light);
       case _Phase.light:
         // Settles back to frame the new light with the wanderer by it.
         _springCam(_homeCamX(p.index), dt);
         if (p.time < dt * 1.5) _burst(p.index);
+        charRaise = 1 - _ease((p.time - .25) / .6);
         p.reveal = min(1, p.time / 1.3);
         if (p.reveal >= 1) p.next(_Phase.settle);
       case _Phase.settle:
+        // A moment looking at it, then it turns back to the way ahead.
         _springCam(_homeCamX(p.index), dt);
-        if (p.time > .5) {
-          charFace = 1;
+        charRaise = 0;
+        if (p.time > 1.1) charFace = 1;
+        if (p.time > 1.5) {
           _placing = null;
+          _idleT = 0;
+          _nextLook = 10 + _rnd.nextDouble() * 8;
           _camXTarget = _homeCamX(p.index); // the same spring carries on
         }
     }
+  }
+
+  static double _ease(double x) {
+    x = x.clamp(0.0, 1.0);
+    return x * x * (3 - 2 * x);
+  }
+
+  /// How long the flame takes from the lantern to the new light.
+  static const _sparkTime = .55;
+
+  /// Where the flame is on its way to the new light (in the woods' own
+  /// coordinates), or null when it is not flying.
+  Offset? _sparkAt(_Placing p) {
+    final from = p.sparkFrom;
+    if (p.phase != _Phase.spark || from == null) return null;
+    final k = lightKindById[_entries[p.index].kindId]!;
+    final to = Offset(
+      xs[p.index],
+      geo.ground(xs[p.index]) + k.emitterY * _objScale,
+    );
+    // Over in an arc, slow to leave, quick to land, slowing into it.
+    final mid = Offset.lerp(from, to, .5)!;
+    final ctl = mid - Offset(0, 26 * u + (to - from).distance * .3);
+    final q = _ease(p.time / _sparkTime);
+    final a = Offset.lerp(from, ctl, q)!, b = Offset.lerp(ctl, to, q)!;
+    return Offset.lerp(a, b, q);
+  }
+
+  /// The middle of the wanderer's lantern, in the woods' own coordinates.
+  Offset _lanternWorld() {
+    final l = WandererArt.lanternAt(
+      charPhase,
+      charGo,
+      t,
+      speed: charSpeed,
+      yaw: _yaw,
+      raise: charRaise,
+    );
+    return Offset(
+      charX + l.dx * _charScale,
+      geo.ground(charX) + 1.5 * u + l.dy * _charScale,
+    );
   }
 
   void _burst(int i) {
@@ -1491,9 +1599,16 @@ class SkogsraGame extends Game {
   Offset? _carriedLight() {
     final sx = charX - camX;
     if (sx < _view.left - w * .3 || sx > _view.right + w * .3) return null;
-    final l = WandererArt.lanternAt(charPhase, charWalking, t);
+    final l = WandererArt.lanternAt(
+      charPhase,
+      charGo,
+      t,
+      speed: charSpeed,
+      yaw: _yaw,
+      raise: charRaise,
+    );
     return Offset(
-      sx + l.dx * charFace * _charScale,
+      sx + l.dx * _charScale,
       _screenGround(charX) + 1.5 * u + l.dy * _charScale,
     );
   }
@@ -1506,7 +1621,15 @@ class SkogsraGame extends Game {
       c.save();
       c.translate(sx, gy);
       c.scale(_charScale);
-      WandererArt.draw(c, charPhase, charWalking, t, face: charFace);
+      WandererArt.draw(
+        c,
+        charPhase,
+        charGo,
+        t,
+        speed: charSpeed,
+        yaw: _yaw,
+        raise: charRaise,
+      );
       c.restore();
     }
 
@@ -1533,7 +1656,16 @@ class SkogsraGame extends Game {
     c.save();
     c.translate(sx, gy);
     c.scale(_charScale);
-    WandererArt.draw(c, charPhase, charWalking, t, face: charFace, halo: true);
+    WandererArt.draw(
+      c,
+      charPhase,
+      charGo,
+      t,
+      speed: charSpeed,
+      yaw: _yaw,
+      raise: charRaise,
+      halo: true,
+    );
     c.restore();
   }
 
@@ -1544,6 +1676,22 @@ class SkogsraGame extends Game {
       final a = (1 - s.age / s.life).clamp(0.0, 1.0);
       p.color = s.color.withValues(alpha: a);
       c.drawCircle(Offset(s.p.dx - camX, s.p.dy + dy), 1.3 * u, p);
+    }
+    // The flame on its way from the lantern to the new light.
+    final pl = _placing;
+    final f = pl == null ? null : _sparkAt(pl);
+    if (f != null) {
+      final k = lightKindById[_entries[pl!.index].kindId]!;
+      final at = Offset(f.dx - camX, f.dy + dy);
+      p.shader = Gradient.radial(at, 11 * u, [
+        k.color.withValues(alpha: .75),
+        k.color.withValues(alpha: 0),
+      ]);
+      c.drawCircle(at, 11 * u, p);
+      p
+        ..shader = null
+        ..color = const Color(0xFFFFF4D6);
+      c.drawCircle(at, 2.2 * u, p);
     }
   }
 
@@ -1644,7 +1792,7 @@ class SkogsraGame extends Game {
   Color backgroundColor() => Pal.skyIdle[0];
 }
 
-enum _Phase { down, walk, light, settle }
+enum _Phase { down, walk, reach, spark, light, settle }
 
 class _Placing {
   _Placing({required this.index, required this.walkTo});
@@ -1661,6 +1809,9 @@ class _Placing {
   /// that is closing.
   double? camOff;
   double camOffVel = 0;
+
+  /// Where the flame set off from the lantern.
+  Offset? sparkFrom;
   void next(_Phase p) {
     phase = p;
     time = 0;

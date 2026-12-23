@@ -13,7 +13,8 @@ Horizontal. A character walks along it and lights a light for every finished thi
 - Idle: stands just past the last light and its board, at the end of the path.
 - Placing: walks from where it stands to the new spot and lights it.
 - Not controlled by the player. Tapping it does nothing. *(prototype)*
-- Who it is: a pilgrim. A dark silhouette in a hooded cloak, only the eyes showing; a staff in the front hand with a small lantern hanging from its crook. The fire it carries is the fire it leaves: every light on the trail is lit from it. Its lantern gives a faint warm light that walks along. No name, no story, no customization. *(drawn in code)*
+- Who it is: a small wanderer, black as the night: a big round hood with its peak tipping forward, a long cape to the knees, thin legs in heeled boots, and two big glowing eyes (the near one larger, three quarters to the front) that blink now and then and sometimes glance back. A small lantern hangs at its side. The fire it carries is the fire it leaves: every light on the trail is lit from it. Its lantern gives a faint warm light that walks along. No name, no story, no customization. *(drawn in code)*
+- How it moves: the gait follows the speed, from a walk to a light run. Over the usual gap between lights (~3 screens in at most 7 s) it runs lightly; that is the honest pace for its size. Feet stay put on the ground while they carry it, the body leans and bobs with the steps, the cape streams back the faster it goes and moves a beat behind, the lantern swings. Turning, it swings round through a front view (both eyes, the lantern before it) rather than flipping. Standing, it breathes, the cape stirs, and every quarter of a minute or so it turns to look back at the last light for a couple of seconds. *(prototype)*
 
 ## A light
 
@@ -68,7 +69,7 @@ After the note step (saved or skipped):
 1. The tag filter clears.
 2. Camera eases down to the character at the end of the trail (~1 s). If the trail view was left somewhere else, the camera is simply back at the character while the woods are still below the screen. *(prototype)*
 3. The character sets off gently and walks to the new spot. The camera eases onto the character and keeps it just left of the middle, so the way ahead shows. Near the end the camera brakes evenly and stops when the character stops, already framing the new light with the character by it: no running past and back. The character walks at an unhurried pace; over a long gap it speeds up, so the walk never takes more than ~7 s. *(prototype)*
-4. The character lights it. Colour spreads to its radius (~1 s). *(prototype)*
+4. The character turns to the spot and holds its lantern up towards it; a small flame leaves the lantern and flies over in an arc, trailing sparks. Where it lands the light catches, with a burst of sparks, and colour spreads to its radius (~1 s). The character lowers the lantern, looks at the light a moment, and turns back to the way ahead. *(prototype)*
 5. Main, idle, trail view.
 
 ## Camera on the trail

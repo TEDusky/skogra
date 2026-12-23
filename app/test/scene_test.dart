@@ -174,6 +174,30 @@ void main() {
     expect(g.camX - x0, lessThan((far - x0) * .7));
   });
 
+  test('lighting: turns to the light, holds the lantern up, turns back; '
+      'standing, now and then looks back at it', () async {
+    final g = SkogsraGame(entries: Demo.make(10).entries);
+    await g.onLoad();
+    g.onGameResize(Vector2(390, 844));
+    g.camY = g.camYTarget = 1;
+    g.place(const TrailEntry(id: 'x', day: 99, kindId: 'campfire'));
+    var raisedFacingIt = false;
+    while (g.locked) {
+      g.update(1 / 60);
+      if (g.charRaise > .95 && g.charFace < 0) raisedFacingIt = true;
+    }
+    expect(raisedFacingIt, isTrue);
+    expect(g.charRaise, 0);
+    expect(g.charFace, 1, reason: 'back to the way ahead');
+
+    var looked = false;
+    for (var i = 0; i < 60 * 30; i++) {
+      g.update(1 / 60);
+      if (g.charFace < 0) looked = true;
+    }
+    expect(looked, isTrue, reason: 'looks back within half a minute');
+  });
+
   test('dev: jump to the next rare light and to the one before', () async {
     final g = SkogsraGame(entries: Demo.make(300).entries);
     await g.onLoad();
