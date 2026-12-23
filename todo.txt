@@ -33,10 +33,10 @@ Slices (app/)
 [x] fix orientation (portrait only)
 [x] drevena tabula v pravo svetla
 [x] extend zoom out (min .45 -> .25)
+[x] add another light objectss
 
-[ ] add another light objects
 [ ] get character
-[ ] fix camera movement and centering
+[x] fix camera movement and centering
 
 Later
 [ ] Prototype complete (slices 1–4)

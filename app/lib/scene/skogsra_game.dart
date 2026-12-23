@@ -157,18 +157,24 @@ class SkogsraGame extends Game {
     w = size.x;
     h = size.y;
     geo = WoodsGeometry(w: w, h: h);
-    layout = TrailLayout(spacing: w * 2, startX: w * .5);
+    // Far enough apart that even zoomed all the way out, with a light in the
+    // middle of the screen, its neighbours (and their glow) are off it:
+    // 3.2 screens at zoomMin .25, at least 2.6 with the jitter.
+    layout = TrailLayout(spacing: w / zoomMin * .8, startX: w * .5);
     if (first) {
       _relayout(keepCamera: false);
       return;
     }
     xs = layout.positions(_entries);
+    _levelGround();
     charX *= k;
     camX *= k;
     final p = _placing;
     if (p != null) {
       p.walkTo *= k;
       p.speed = null;
+      p.camOff = p.camOff == null ? null : p.camOff! * k;
+      p.camOffVel *= k;
     }
   }
 
@@ -182,10 +188,61 @@ class SkogsraGame extends Game {
     _relayout(keepCamera: false);
   }
 
+  /// Dev: glide to the light [step] lights from the one nearest the middle
+  /// of the screen (-1 the one before, 1 the one after).
+  void jumpLight(int step) {
+    if (xs.isEmpty || _placing != null) return;
+    final mid = camX + w * .5;
+    var near = 0;
+    for (var i = 1; i < xs.length; i++) {
+      if ((xs[i] - mid).abs() < (xs[near] - mid).abs()) near = i;
+    }
+    _glideTo((near + step).clamp(0, xs.length - 1));
+  }
+
+  /// Dev: glide to the next rare or extremely rare light after the middle
+  /// of the screen, from the start again after the last one.
+  void jumpRare() {
+    if (_placing != null) return;
+    final mid = camX + w * .5;
+    final rares = [
+      for (var i = 0; i < xs.length; i++)
+        if (lightKindById[_entries[i].kindId]!.isRare) i,
+    ];
+    if (rares.isEmpty) return;
+    _glideTo(
+      rares.firstWhere((i) => xs[i] > mid + 1, orElse: () => rares.first),
+    );
+  }
+
+  void _glideTo(int i) {
+    camXVel = 0;
+    _camXTarget = (xs[i] - w * .5).clamp(_camXMin, _camXMax);
+  }
+
   void _relayout({required bool keepCamera}) {
     xs = layout.positions(_entries);
+    _levelGround();
     charX = _restX(_entries.length);
-    if (!keepCamera) camX = _camXFor(charX);
+    if (!keepCamera) {
+      camX = _homeCamX(xs.length - 1);
+      camXVel = 0;
+      _camXTarget = null;
+    }
+  }
+
+  /// The path is level under each light, its board and where the wanderer
+  /// stands, so nothing wide stands half in the air on a slope. Props on
+  /// the path sit on the ground as it was when they were made: made again.
+  void _levelGround() {
+    final changed = geo.setFlats([
+      for (var i = 0; i < xs.length; i++)
+        (xs[i] - 160 * u, _standX(i) + 24 * u),
+    ]);
+    if (changed) {
+      _giantCache.clear();
+      _stoneCache.clear();
+    }
   }
 
   double _restX(int n) => n == 0 ? w * .3 : _standX(n - 1);
@@ -201,6 +258,10 @@ class SkogsraGame extends Game {
   static double _reach(String kindId) =>
       const {
         'tent': 72.0,
+        'cairn': 18.0,
+        'campfire': 27.0,
+        'ice': 29.0,
+        'jar': 17.0,
         // The lanterns hang high: the board stands partly under them.
         'lantern': -2.0,
         'hanging': -5.0,
@@ -216,10 +277,74 @@ class SkogsraGame extends Game {
         'lamp': 9.0,
       }[kindId] ??
       8.0;
-  double get _camXMin => -_view.left;
-  double get _camXMax => max(_camXMin, charX + w * .3 - _view.right);
-  double _camXFor(double x) =>
-      (x - w * .62).clamp(_camXMin, max(_camXMin, x + w * .3 - _view.right));
+  // ---- camera, sideways ----
+  // Thought of by the point of the trail in the middle of the screen,
+  // camX + w/2: the zoom is about the middle, so that point stays put.
+
+  /// How quickly the camera eases to where it goes: a critically damped
+  /// spring, so it starts and stops softly and never swings past.
+  static const _camW = 3.5;
+
+  /// The middle goes no further back than the first light (or the wanderer,
+  /// before there is one)...
+  double get _camXMin => (xs.isEmpty ? charX : min(xs.first, charX)) - w * .5;
+
+  /// ...and no further on than a little of the empty path past the wanderer.
+  double get _camXMax => charX + w * .2 / _z - w * .5;
+
+  /// At rest: light [i] and the wanderer standing past it share the middle.
+  double _homeCamX(int i) => (i < 0 ? charX : _restMid(i, charX)) - w * .5;
+
+  /// The middle of light [i] (all of it: a tent is wide) and of the
+  /// wanderer standing at [stand] past it. When that is wider than the
+  /// screen, the wanderer stays on it.
+  double _restMid(int i, double stand) {
+    final left = xs[i] - max(0.0, _reach(_entries[i].kindId)) * _objScale;
+    return max((left + stand + 8 * _fu) / 2, stand - w * .28 / _z);
+  }
+
+  /// The camera on the walk (always on, to the right): the wanderer a
+  /// little behind the middle, so the way ahead shows. Towards the end it
+  /// brakes evenly and stops where the wanderer stops, already framing the
+  /// new light with the wanderer by it. Returns camX, and how fast it moves
+  /// against the wanderer (1 = as fast, 0 = still).
+  (double, double) _walkPath(_Placing p) {
+    final lead = w * .06 / _z;
+    final end = p.walkTo, rest = _restMid(p.index, end);
+    // Braking from following (at x + lead) to standing (at rest) takes
+    // 2 · (end - rest + lead) of the walk.
+    final brake = 2 * (end - rest + lead), from = end - brake;
+    var mid = charX + lead, speed = 1.0;
+    if (charX > from) {
+      final s = min(charX, end) - from;
+      mid = from + lead + s - s * s / (2 * brake);
+      speed = 1 - s / brake;
+    }
+    return (mid - w * .5, speed);
+  }
+
+  /// Keeps the camera on its walk path. Where the walk starts it is still
+  /// framing the last light: a spring closes that gap, starting from the
+  /// speed the camera had, so it eases onto the path without a jolt.
+  void _followWalk(_Placing p, double dt) {
+    final (path, k) = _walkPath(p);
+    final v = p.pace * k;
+    if (p.camOff == null) {
+      // The first step: the camera is where it was; it eases off next frame.
+      p.camOff = camX - path;
+      p.camOffVel = camXVel - v;
+      return;
+    }
+    p.camOffVel += (-_camW * _camW * p.camOff! - 2 * _camW * p.camOffVel) * dt;
+    p.camOff = p.camOff! + p.camOffVel * dt;
+    camX = path + p.camOff!;
+    camXVel = v + p.camOffVel;
+  }
+
+  void _springCam(double target, double dt) {
+    camXVel += (_camW * _camW * (target - camX) - 2 * _camW * camXVel) * dt;
+    camX += camXVel * dt;
+  }
 
   /// Adds a light: tag filter clears, camera goes down to the character, the
   /// character walks to the new spot and lights it.
@@ -229,30 +354,58 @@ class SkogsraGame extends Game {
     _entries.add(e);
     final from = charX;
     xs = layout.positions(_entries);
+    _levelGround();
     _placing = _Placing(
       index: _entries.length - 1,
       walkTo: _standX(_entries.length - 1),
     );
     charX = from;
-    _camXTarget = _camXFor(charX);
+    _camXTarget = null;
   }
 
   // ---------------------------------------------------------------- input
 
   /// Vertical pan in screen dp.
+  /// Where the drag would have the camera if no edge held it back. The view
+  /// follows this through the edges, so a finger trembling against an edge
+  /// (pulling up at the woods, or past the end of the trail) does not
+  /// shake it: only coming back past where the edge was moves it.
+  double? _rawY, _rawX;
+
   void panY(double dy) {
     if (locked) return;
     _dragStartY ??= camY;
-    camY = (camY - dy / trailTop).clamp(0.0, 1.0);
+    _rawY = (_rawY ?? camY) - dy / trailTop;
+    camY = _rawY!.clamp(0.0, 1.0);
     camYTarget = camY;
     camYVel = 0;
   }
 
   void panX(double dx) {
     if (locked || camY < .9) return;
+    final give = w * .15 / _z, lo = _camXMin, hi = _camXMax;
+    if (!_draggingX || _rawX == null) {
+      _rawX = _unstretch(camX, lo, hi, give);
+    }
     _draggingX = true;
     _camXTarget = null;
-    camX = (camX - dx / _z).clamp(_camXMin - w * .1, _camXMax + w * .1);
+    _rawX = _rawX! - dx / _z;
+    camX = _stretch(_rawX!, lo, hi, give);
+  }
+
+  /// Past [lo] or [hi] the view gives less and less, never more than [give].
+  static double _stretch(double x, double lo, double hi, double give) {
+    if (x < lo) return lo - give * (lo - x) / (give + lo - x);
+    if (x > hi) return hi + give * (x - hi) / (give + x - hi);
+    return x;
+  }
+
+  /// The drag that [_stretch] turns into [x].
+  static double _unstretch(double x, double lo, double hi, double give) {
+    double back(double d) => give * d / max(1e-6, give - min(d, give * .99));
+    if (x < lo) return lo - back(lo - x);
+    if (x > hi) return hi + back(x - hi);
+    return x;
   }
 
   void endPan(double vx, double vy, {required bool vertical}) {
@@ -261,6 +414,7 @@ class SkogsraGame extends Game {
       // Go the way you pulled: a flick, or a pull of more than ~a fifth of a screen.
       final moved = camY - (_dragStartY ?? camY);
       _dragStartY = null;
+      _rawY = null;
       if (vy.abs() > 300) {
         camYTarget = vy < 0 ? 1 : 0;
       } else if (moved.abs() * trailTop > h * .2) {
@@ -273,8 +427,10 @@ class SkogsraGame extends Game {
       camYVel = (camYTarget - camY) * v > 0 ? v : 0;
     } else {
       _draggingX = false;
+      _rawX = null;
       // Sideways only on the trail; from the timer view a flick does nothing.
-      camXVel = camY >= .9 ? -vx : 0;
+      // The finger moved the woods at vx on screen: keep that speed.
+      camXVel = camY >= .9 ? -vx / _z : 0;
     }
   }
 
@@ -334,15 +490,32 @@ class SkogsraGame extends Game {
       _updatePlacing(p, dt);
     } else if (!_draggingX) {
       if (_camXTarget != null) {
-        camX += (_camXTarget! - camX) * min(1, dt * 3);
-        if ((_camXTarget! - camX).abs() < .5) _camXTarget = null;
+        _springCam(_camXTarget!, dt);
+        if ((_camXTarget! - camX).abs() < .5 && camXVel.abs() < 3) {
+          camX = _camXTarget!;
+          camXVel = 0;
+          _camXTarget = null;
+        }
       } else {
-        camX += camXVel * dt;
-        camXVel *= pow(.04, dt).toDouble();
-        if (camXVel.abs() < 5) camXVel = 0;
-        final lo = _camXMin, hi = _camXMax;
-        if (camX < lo) camX += (lo - camX) * min(1, dt * 10);
-        if (camX > hi) camX += (hi - camX) * min(1, dt * 10);
+        final edge = camX.clamp(_camXMin, _camXMax);
+        if (edge != camX) {
+          // Past an edge (let go there, or flicked over it): a stiff spring
+          // brings it back. However hard the flick, it goes out no further
+          // than a drag could stretch it.
+          const k = 8.0;
+          final cap = w * .15 / _z * k;
+          camXVel = camXVel.clamp(-cap, cap);
+          camXVel += (k * k * (edge - camX) - 2 * k * camXVel) * dt;
+          camX += camXVel * dt;
+          if ((edge - camX).abs() < .5 && camXVel.abs() < 20) {
+            camX = edge;
+            camXVel = 0;
+          }
+        } else {
+          camX += camXVel * dt;
+          camXVel *= pow(.04, dt).toDouble();
+          if (camXVel.abs() < 5) camXVel = 0;
+        }
       }
     }
 
@@ -359,19 +532,30 @@ class SkogsraGame extends Game {
     switch (p.phase) {
       case _Phase.down:
         camYTarget = 1;
-        camX += (_camXFor(charX) - camX) * min(1, dt * 4);
+        // Back to the wanderer. While the woods are still below the screen
+        // (coming down from the clock), or far away, just be there.
+        final home = _homeCamX(p.index - 1);
+        if (camY < .5 || (home - camX).abs() > 3 * w / _z) {
+          camX = home;
+          camXVel = 0;
+        } else {
+          _springCam(home, dt);
+        }
         if (camY > .97 && p.time > .9) p.next(_Phase.walk);
       case _Phase.walk:
-        // Unhurried: ~110 dp/s, but never longer than 4.5 s for a long gap.
+        // Unhurried: ~110 dp/s, but never longer than 7 s for a long gap.
         p.speed ??= () {
           final d = (p.walkTo - charX).abs();
-          return d / (d / (110 * _fu)).clamp(1.0, 4.5);
+          return d / (d / (110 * _fu)).clamp(1.0, 7.0);
         }();
-        final step = p.speed! * dt;
+        // Sets off gently: up to that pace over the first 0.6 s.
+        final go = min(1.0, p.time / .6);
+        p.pace = p.speed! * go * go * (3 - 2 * go);
+        final step = p.pace * dt;
         final d = p.walkTo - charX;
         charFace = d >= 0 ? 1 : -1;
         charWalking = true;
-        charPhase += dt * min(20.0, p.speed! / (7 * u * charFigure));
+        charPhase += dt * min(20.0, p.pace / (7 * u * charFigure));
         if (d.abs() <= step) {
           charX = p.walkTo;
           charWalking = false;
@@ -380,16 +564,19 @@ class SkogsraGame extends Game {
         } else {
           charX += step * d.sign;
         }
-        camX += (_camXFor(charX) - camX) * min(1, dt * 3);
+        _followWalk(p, dt);
       case _Phase.light:
+        // Settles back to frame the new light with the wanderer by it.
+        _springCam(_homeCamX(p.index), dt);
         if (p.time < dt * 1.5) _burst(p.index);
         p.reveal = min(1, p.time / 1.3);
         if (p.reveal >= 1) p.next(_Phase.settle);
       case _Phase.settle:
+        _springCam(_homeCamX(p.index), dt);
         if (p.time > .5) {
           charFace = 1;
           _placing = null;
-          _camXTarget = _camXFor(charX);
+          _camXTarget = _homeCamX(p.index); // the same spring carries on
         }
     }
   }
@@ -1092,6 +1279,10 @@ class SkogsraGame extends Game {
     'lantern': Offset(-14, -55),
     'hanging': Offset(-38, -70),
     'candle': Offset(0, -12),
+    'cairn': Offset(0, -14),
+    'campfire': Offset(0, -3),
+    'ice': Offset(-2, -2),
+    'jar': Offset(0, -3),
     'lamp': Offset(0, -30),
     'torch': Offset(0, -20),
     'shrine': Offset(0, -15),
@@ -1461,7 +1652,15 @@ class _Placing {
   double walkTo;
   _Phase phase = _Phase.down;
   double time = 0, reveal = 0;
+
+  /// The pace of the walk, and how fast the wanderer goes right now.
   double? speed;
+  double pace = 0;
+
+  /// On the walk: how far the camera still is from its path, and how fast
+  /// that is closing.
+  double? camOff;
+  double camOffVel = 0;
   void next(_Phase p) {
     phase = p;
     time = 0;

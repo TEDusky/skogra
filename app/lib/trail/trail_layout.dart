@@ -31,7 +31,7 @@ class TrailLayout {
 
   static const gapPerEmptyDay = .5;
   static const maxGap = 3.0;
-  static const jitter = .2;
+  static const jitter = .1;
 
   List<double> positions(List<TrailEntry> entries) {
     final out = <double>[];
@@ -46,7 +46,7 @@ class TrailLayout {
     return out;
   }
 
-  /// ± 20 % of spacing, from the id, so a light always lands in the same spot.
+  /// ± 10 % of spacing, from the id, so a light always lands in the same spot.
   double _offset(String id) {
     var h = 0x811C9DC5;
     for (final c in id.codeUnits) {

@@ -56,12 +56,12 @@ void main() {
     ]);
     expect(xs, again);
     double gap(int i) => xs[i] - xs[i - 1];
-    // Same day and next day: 1 × spacing (± 2 × 20 % jitter).
-    expect(gap(1), closeTo(100, 40));
-    expect(gap(2), closeTo(100, 40));
+    // Same day and next day: 1 × spacing (± 2 × 10 % jitter).
+    expect(gap(1), closeTo(100, 20));
+    expect(gap(2), closeTo(100, 20));
     // One empty day: 1.5 × spacing.
-    expect(gap(3), closeTo(150, 40));
+    expect(gap(3), closeTo(150, 20));
     // A month away: capped at 3 × spacing.
-    expect(gap(4), closeTo(300, 40));
+    expect(gap(4), closeTo(300, 20));
   });
 }

@@ -275,8 +275,65 @@ class WoodsGeometry {
                 .3 * sin(x / (211 * s) + ph1 * 2));
   }
 
-  /// Ground height on the path at world x (the path has parallax 1).
-  double ground(double x) => ridge(pathLayer, x);
+  /// Ground height on the path at world x (the path has parallax 1): its
+  /// gentle roll, but level where a light stands (see [setFlats]).
+  double ground(double x) {
+    final g = ridge(pathLayer, x);
+    if (_flats.isEmpty) return g;
+    final e = _flatEase;
+    // The first level stretch whose easing has not ended before x.
+    var lo = 0, hi = _flats.length;
+    while (lo < hi) {
+      final m = (lo + hi) >> 1;
+      if (_flats[m].$2 + e < x) {
+        lo = m + 1;
+      } else {
+        hi = m;
+      }
+    }
+    if (lo == _flats.length) return g;
+    final (a, b, level) = _flats[lo];
+    if (x < a - e) return g;
+    final d = x < a ? a - x : (x > b ? x - b : 0.0);
+    final t = (1 - d / e).clamp(0.0, 1.0);
+    return g + (level - g) * t * t * (3 - 2 * t);
+  }
+
+  /// Level stretches of the path, (from, to, height), in order and apart.
+  List<(double, double, double)> _flats = const [];
+
+  /// How far the ground takes to ease from a level stretch back to its roll.
+  double get _flatEase => 140 * u;
+
+  /// Makes the path level over each stretch (from, to) of world x, sorted
+  /// and apart: where a light, its board and the wanderer stand, so nothing
+  /// wide stands half in the air on a slope. Each at the mean height of the
+  /// ground it replaces, easing back into the roll on either side. Returns
+  /// whether anything changed (the path is then rebuilt).
+  bool setFlats(List<(double, double)> stretches) {
+    final next = [
+      for (final (a, b) in stretches)
+        (
+          a,
+          b,
+          (ridge(pathLayer, a) +
+                  ridge(pathLayer, (a + b) / 2) +
+                  ridge(pathLayer, b)) /
+              3,
+        ),
+    ];
+    if (next.length == _flats.length) {
+      var same = true;
+      for (var i = 0; i < next.length && same; i++) {
+        same = next[i].$1 == _flats[i].$1 && next[i].$2 == _flats[i].$2;
+      }
+      if (same) return false;
+    }
+    _flats = next;
+    final pi = _index(pathLayer);
+    _cache.removeWhere((key, _) => key ~/ 100000 == pi);
+    return true;
+  }
 
   double _hash(int a, int b, int c) {
     var x = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791) ^ seed;
@@ -467,12 +524,14 @@ class WoodsGeometry {
     final r = Random(seed * 7919 + _index(l) * 104729 + c);
 
     // Ground body, clockwise: along the ridge, down, back along the bottom.
+    // The path is level where the lights stand.
+    double top(double x) => l == pathLayer ? ground(x) : ridge(l, x);
     final stepX = 6 * u;
-    p.moveTo(x0, ridge(l, x0));
+    p.moveTo(x0, top(x0));
     for (var x = x0; x <= x1; x += stepX) {
-      p.lineTo(x, ridge(l, x));
+      p.lineTo(x, top(x));
     }
-    p.lineTo(x1, ridge(l, x1));
+    p.lineTo(x1, top(x1));
     p.lineTo(x1, h * 2.4);
     p.lineTo(x0, h * 2.4);
     p.close();
@@ -495,7 +554,7 @@ class WoodsGeometry {
       case Growth.path:
         var x = x0;
         while (x < x1) {
-          final y = ridge(l, x);
+          final y = ground(x);
           final th = (2.5 + r.nextDouble() * 5) * u;
           _blade(p, x, y + 1, th, (r.nextDouble() - .5) * th * .9, 1.1 * u);
           x += (4 + r.nextDouble() * 16) * u;
@@ -527,9 +586,14 @@ class WoodsGeometry {
   Path giant(double x, int seed) {
     final r = Random(seed);
     final p = Path();
-    final y = ground(x) + 3 * u;
     final th = h * (1.0 + r.nextDouble() * .2);
     final tk = th * .02;
+    // Rooted at the lowest ground under the roots, so on a slope the
+    // downhill side does not stand in the air (the path, drawn over it,
+    // hides what is below the ground uphill).
+    final y =
+        [ground(x - tk * 3.2), ground(x), ground(x + tk * 3.4)].reduce(max) +
+        3 * u;
     // Out in the open by the path a spruce keeps its boughs almost to the
     // ground (only in the dense forest do the trunks stand bare), and a tall
     // old one is slim.
@@ -559,11 +623,16 @@ class WoodsGeometry {
   Path pathStone(double x, int seed) {
     final r = Random(seed);
     final p = Path();
-    final y = ground(x) + 2 * u;
-    if (r.nextDouble() < .75) {
-      _rock(p, x, y, (2.5 + r.nextDouble() * r.nextDouble() * 9) * u, r);
+    final rock = r.nextDouble() < .75;
+    final s = rock
+        ? (2.5 + r.nextDouble() * r.nextDouble() * 9) * u
+        : (6 + r.nextDouble() * 5) * u;
+    // Sat on the lowest ground under it, like the big trees.
+    final y = [ground(x - s), ground(x), ground(x + s)].reduce(max) + 2 * u;
+    if (rock) {
+      _rock(p, x, y, s, r);
     } else {
-      _stump(p, x, y, (6 + r.nextDouble() * 5) * u, r);
+      _stump(p, x, y, s, r);
     }
     return p;
   }

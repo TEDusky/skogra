@@ -27,10 +27,14 @@ The pilgrim's marks: every light is something the wanderer made or left on the w
 
 | Light               | What it is                                                          | Rarity           | Weight *(prototype)* |
 | ------------------- | ------------------------------------------------------------------- | ---------------- | -------------------- |
-| Lantern on a stake  | A split stake with a lashed crossarm, a hurricane lantern on a hook. | Extremely common | 45                   |
-| Candle in a jar     | A jar with a burning candle, set on a cut stump.                    | Uncommon         | 10                   |
-| Lantern on a branch | A dead tree reaching over the path, a lantern on a rope from its arm. | Extremely common | 40                   |
+| Lantern on a stake  | A split stake with a lashed crossarm, a hurricane lantern on a hook. | Extremely common | 32                   |
+| Candle in a jar     | A jar with a burning candle, set on a cut stump.                    | Uncommon         | 8                    |
+| Lantern on a branch | A dead tree reaching over the path, a lantern on a rope from its arm. | Extremely common | 29                   |
+| Lantern on a cairn  | A cairn of flat stones, the kind that marks a trail; a lantern stood on top, its light on the tops of the stones. | Common | 12 |
+| Campfire            | Burned down a while: split logs fallen in, a low bank of stones, flames rising from behind them, embers drifting up. A log to sit on. | Uncommon | 8 |
 | Tent                | A ridge tent lit from inside through the canvas, door tied open.    | Rare             | 5                    |
+| Ice lanterns        | Two lanterns of ice on a bank of packed snow, the way they make them up north: thick walls of cold ice round a hollow that glows, the light spilling over the broken rim. | Rare | 4 |
+| Jar of fireflies    | A jar set down on a mossy stone, the lid off in the grass: fireflies drifting and blinking inside, a few rising out into the dark. The one light that is not fire: a rare surprise. | Extremely rare | 2 |
 
 Earlier sets are no longer picked; lights already placed with them still draw. The rest of the first set (lamp, torch, shrine, stone), and "the forest wakes up" (fireflies, mushrooms, moss, bellflowers, will-o'-the-wisp, hollow tree). The forest lights may come back later as very rare surprises among the pilgrim's marks.
 
@@ -46,12 +50,12 @@ Weights add up to 100, so they read as percent.
 
 - Lights are ordered by finished time, oldest first. Newest is at the end of the path.
 - Position comes from the order and the gaps, not stored.
-- A small offset (± 20 % of spacing, along the path) comes from the receipt id, so a light always lands in the same spot. *(prototype)*
+- A small offset (± 10 % of spacing, along the path) comes from the receipt id, so a light always lands in the same spot. *(prototype)*
 - Deleting a receipt removes its light. The lights after it move back. Editing changes nothing.
 
 ## Spacing and gaps
 
-- Spacing between lights on the same day: about two screen widths, so only one light is ever in view and each new light is a short journey, not a step. *(prototype)*
+- Spacing between lights on the same day: tied to the furthest zoom out, so that even zoomed all the way out only one light is in view (about 3 screen widths at zoom 1, 0.8 of the view at the furthest zoom). Each new light is a short journey, not a step; the walk takes at most 7 s (about the natural pace for one spacing). *(prototype)*
 - Days without a light make the gap longer: + 0.5 × spacing per empty day. *(prototype)*
 - **The gap is capped at 3 × spacing**, however long you were away. A month off is a longer stretch of dark path, not a walk to the horizon. *(prototype)*
 - Radius: under half the spacing, so dark gaps stay between lights. Each kind has its own radius within that. *(prototype)*
@@ -62,15 +66,16 @@ Weights add up to 100, so they read as percent.
 After the note step (saved or skipped):
 
 1. The tag filter clears.
-2. Camera eases down to the character at the end of the trail (~1 s). *(prototype)*
-3. The character walks to the new spot; the camera follows. The character walks at an unhurried pace; over a long gap it speeds up, so the walk never takes more than ~4.5 s. *(prototype)*
+2. Camera eases down to the character at the end of the trail (~1 s). If the trail view was left somewhere else, the camera is simply back at the character while the woods are still below the screen. *(prototype)*
+3. The character sets off gently and walks to the new spot. The camera eases onto the character and keeps it just left of the middle, so the way ahead shows. Near the end the camera brakes evenly and stops when the character stops, already framing the new light with the character by it: no running past and back. The character walks at an unhurried pace; over a long gap it speeds up, so the walk never takes more than ~7 s. *(prototype)*
 4. The character lights it. Colour spreads to its radius (~1 s). *(prototype)*
 5. Main, idle, trail view.
 
 ## Camera on the trail
 
 - Vertical: two stops, timer view and trail view, about 4 screens apart: the way down is a journey through empty sky, past clouds, with the layers arriving one by one. Pull or flick and it glides to the stop you pulled towards (a soft glide, no bounce: ~1.2 s down to the woods, ~0.45 s back up to the clock). *(prototype)*
-- Horizontal: trail view only, from the start of the path to just past the character.
+- Horizontal: trail view only. The middle of the screen can go from the first light to a little past the character. At rest the last light and the character by it share the middle (when that is wider than the screen, as with the tent zoomed in, the character stays on it). Zoom is about the middle, so zooming keeps that framing. *(prototype)*
+- Edges: past the end of the trail the view stretches a little, ever less, and springs back on release; a hard flick goes no further out. A finger trembling against any edge (also pulling up at the woods, below which there is nothing) does not shake the view: it moves only once the finger comes back. A flick carries on at the finger's speed at any zoom. *(prototype)*
 - Panning down from the timer: the trail view is where you last left it. First time: the end of the trail.
 - Locked while a session runs.
 
@@ -100,6 +105,6 @@ First launch: dark woods, the character at the start of the path, no lights.
 
 Dark silhouette layers. One language throughout: straight edges and flat facets. Far back, big mountains: each its own shape, its right flank lit by the cold blue moon, the tall ones with snow above a ragged line. In front of them lower mountains, then a band of small spruces at their foot and the forest by the trail: tall stylized spruces (a sharp tip, tiers cut as a drooping sawtooth) whose trunks stand in dense fog, and in front of it a few big spruces closer to the trail, far apart, their bare trunks rising out of the fog. Then the path the wanderer walks on, with now and then a big spruce (about one every two to three screens, never by a light) and stones and stumps between. Light falls on what is near it and fades with depth: the path and what stands on it take most of it, the near spruces and the forest by the trail less, the rest none. The fog lies between the forest and the path: the trunks sink into it, and a light glows in it. Inside a light's reach, the edges of silhouettes that face it catch a thin line of light (rim light): the character, the light object, its board, the trees and stones on the path and the top of the path. That is what ties the wanderer, the light and the scene together.
 
-Big trees grow right by the path, about one every two screens, never next to a light or its board, so the wanderer walks among trees, not in front of a backdrop. Small stones and stumps lie along the path.
+Big trees grow right by the path, about one every two screens, never next to a light or its board, so the wanderer walks among trees, not in front of a backdrop. Small stones and stumps lie along the path. The path rolls gently, but under each light, its board and the spot where the wanderer stands it eases into a level stretch, so nothing hangs off a slope. Big trees and stones stand on the lowest ground under them; the path hides what sinks in.
 
 One level of detail for everything: silhouettes with few, firm lines; no hairline detail.

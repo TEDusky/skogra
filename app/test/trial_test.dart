@@ -1,5 +1,6 @@
 // Full trail view for single light kinds, for judging new art in context:
 // build/shots/trial-<kind>.png. Run: flutter test test/trial_test.dart
+// (zoom from ZOOM, default .8)
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -8,7 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skogsra/scene/skogsra_game.dart';
 import 'package:skogsra/trail/trail_layout.dart';
 
-const kinds = ['lantern', 'candle', 'hanging', 'tent'];
+const kinds = [
+  'lantern',
+  'candle',
+  'hanging',
+  'tent',
+  'cairn',
+  'campfire',
+  'ice',
+  'jar',
+];
 
 void main() {
   testWidgets('trial shots', (tester) async {
@@ -24,6 +34,7 @@ void main() {
         await g.onLoad();
         g.onGameResize(Vector2(w, h));
         g.camY = g.camYTarget = 1;
+        g.zoom = double.parse(Platform.environment['ZOOM'] ?? '.8');
         for (var s = 0; s < 90; s++) {
           g.update(1 / 60);
         }

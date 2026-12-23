@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'scene/light_kinds.dart';
 import 'scene/palette.dart';
 import 'scene/skogsra_game.dart';
 import 'trail/demo.dart';
@@ -53,6 +54,9 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   late final SkogsraGame game;
   late LightPicker picker;
+
+  /// Dev: the kind of the next light (null = picked as in the app).
+  String? nextKind;
   int day = 0;
   bool showDev = true;
 
@@ -141,7 +145,7 @@ class _MainScreenState extends State<MainScreen> {
       TrailEntry(
         id: 'n${DateTime.now().microsecondsSinceEpoch}',
         day: day,
-        kindId: picker.pick().id,
+        kindId: nextKind ?? picker.pick().id,
         tag: tag,
         label: Demo.label(r, tag),
       ),
@@ -154,6 +158,28 @@ class _MainScreenState extends State<MainScreen> {
     picker = demo.picker;
     day = demo.lastDay;
     game.setEntries(demo.entries);
+    setState(() {});
+  }
+
+  /// Dev: a short trail with one light of each kind, in the order of the
+  /// light set, a day apart.
+  void _showKinds() {
+    final r = Random(3);
+    final out = <TrailEntry>[];
+    for (var i = 0; i < lightKinds.length; i++) {
+      final tag = Demo.tags[i % Demo.tags.length];
+      out.add(
+        TrailEntry(
+          id: 'kind-$i',
+          day: i,
+          kindId: lightKinds[i].id,
+          tag: tag,
+          label: Demo.label(r, tag),
+        ),
+      );
+    }
+    day = lightKinds.length - 1;
+    game.setEntries(out);
     setState(() {});
   }
 
@@ -271,7 +297,15 @@ class _MainScreenState extends State<MainScreen> {
               onPointerMove: _onMove,
               onPointerUp: _onUp,
               onPointerCancel: (e) {
+                // The system took the touch (e.g. a gesture from the screen
+                // edge): a pan in progress ends where it is, or the camera
+                // would stay held.
                 _fingers.remove(e.pointer);
+                if (!_pinching && _vertical != null) {
+                  game.endPan(0, 0, vertical: _vertical!);
+                }
+                _vertical = null;
+                _down = null;
                 if (_fingers.isEmpty) _pinching = false;
                 _endHold();
               },
@@ -325,10 +359,26 @@ class _MainScreenState extends State<MainScreen> {
             children: [
               for (final n in const [0, 10, 50, 300])
                 _chip('$n', () => _setCount(n)),
+              _chip('each kind', _showKinds),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 4,
+            children: [
+              _chip('◀', () => game.jumpLight(-1)),
+              _chip('▶', () => game.jumpLight(1)),
+              _chip('rare ▶', game.jumpRare),
             ],
           ),
           const SizedBox(height: 4),
           _chip('light the next one', _placeOne),
+          const SizedBox(height: 4),
+          _chip('next: ${nextKind ?? 'random'}', () {
+            final ids = [null, for (final k in lightKinds) k.id];
+            final i = ids.indexOf(nextKind);
+            setState(() => nextKind = ids[(i + 1) % ids.length]);
+          }),
           const SizedBox(height: 4),
           _chip('filter: ${game.filterTag ?? 'all'}', () {
             final i = tags.indexOf(game.filterTag);
