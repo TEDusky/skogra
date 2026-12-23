@@ -66,7 +66,7 @@ class SkogsraGame extends Game {
   /// Zoom of the trail view (pinch): 1 = the designed size, below 1 shows
   /// more of the trail. Eases to 1 on the way up to the timer.
   double zoom = .8;
-  static const zoomMin = .45, zoomMax = 1.15;
+  static const zoomMin = .25, zoomMax = 1.15;
   double get _z => 1 + (zoom - 1) * camY.clamp(0.0, 1.0);
 
   /// The point the woods are zoomed about: the middle of the path.
@@ -188,29 +188,34 @@ class SkogsraGame extends Game {
     if (!keepCamera) camX = _camXFor(charX);
   }
 
-  double _restX(int n) =>
-      n == 0 ? w * .3 : xs[n - 1] + _standOff(_entries[n - 1].kindId);
+  double _restX(int n) => n == 0 ? w * .3 : _standX(n - 1);
 
-  /// Where the character stands past a light: clear of the object.
-  double _standOff(String kindId) =>
-      (const {
-                'tent': 50.0,
-                'lantern': 15.0,
-                'hanging': 11.0,
-                'mushrooms': 44.0,
-                'moss': 40.0,
-                'flowers': 32.0,
-                'wisp': 30.0,
-                'hollow': 50.0,
-                'shrine': 24.0,
-                'stone': 19.0,
-                'candle': 22.0,
-                'fireflies': 40.0,
-                'lamp': 9.0,
-              }[kindId] ??
-              8.0) *
-          _objScale +
+  /// Where the character stands by light [i]: past its board, clear of it.
+  double _standX(int i) =>
+      _signX(i) +
+      SignArt.size(_entries[i].id.hashCode, _fu).width / 2 +
       16 * _fu;
+
+  /// How far the object of a light reaches to the right of it, in object
+  /// units.
+  static double _reach(String kindId) =>
+      const {
+        'tent': 72.0,
+        // The lanterns hang high: the board stands partly under them.
+        'lantern': -2.0,
+        'hanging': -5.0,
+        'mushrooms': 44.0,
+        'moss': 40.0,
+        'flowers': 32.0,
+        'wisp': 30.0,
+        'hollow': 50.0,
+        'shrine': 24.0,
+        'stone': 19.0,
+        'candle': 22.0,
+        'fireflies': 40.0,
+        'lamp': 9.0,
+      }[kindId] ??
+      8.0;
   double get _camXMin => -_view.left;
   double get _camXMax => max(_camXMin, charX + w * .3 - _view.right);
   double _camXFor(double x) =>
@@ -226,7 +231,7 @@ class SkogsraGame extends Game {
     xs = layout.positions(_entries);
     _placing = _Placing(
       index: _entries.length - 1,
-      walkTo: xs.last + _standOff(e.kindId),
+      walkTo: _standX(_entries.length - 1),
     );
     charX = from;
     _camXTarget = _camXFor(charX);
@@ -460,7 +465,11 @@ class SkogsraGame extends Game {
         _fog(c, mixColor(sky[2], const Color(0xFFFFFFFF), .04), .9);
         _props(c, props, paint);
       }
-      _layer(c, l, paint);
+      if (l.growth == Growth.massif) {
+        _massif(c, l, sky[2]);
+      } else {
+        _layer(c, l, paint);
+      }
       if (l.mist) _mist(c, l, sky[2]);
     }
 
@@ -865,6 +874,31 @@ class SkogsraGame extends Game {
     }
   }
 
+  /// A massif layer: each mountain in turn, back to front, its body in the
+  /// layer's shade, then the face in the moonlight and its snow, lighter.
+  void _massif(Canvas c, WoodsLayer l, Color horizon) {
+    // Lighter than the horizon for the moonlit snow, darker for the rest.
+    Color tone(double d) => d >= 0
+        ? mixColor(horizon, Pal.deep, d)
+        : mixColor(horizon, const Color(0xFFFFFFFF), -d);
+    final body = Paint()..color = tone(l.depth + .05);
+    // What the moon lights turns cold and blue; the shadow keeps the night.
+    final lit = Paint()..color = mixColor(tone(l.depth - .06), Pal.moon, .16);
+    final snow = Paint()..color = mixColor(tone(-.02), Pal.moon, .18);
+    final snowLit = Paint()..color = mixColor(tone(-.1), Pal.moon, .42);
+    final shift = camX * l.px;
+    final v = _view;
+    c.save();
+    c.translate(-shift, _layerDy(l));
+    for (final m in geo.mountains(l, shift + v.left, shift + v.right)) {
+      c.drawPath(m.body, body);
+      c.drawPath(m.lit, lit);
+      c.drawPath(m.snow, snow);
+      c.drawPath(m.snowLit, snowLit);
+    }
+    c.restore();
+  }
+
   /// A soft band of haze at the foot of a far layer, so the layers separate.
   void _mist(Canvas c, WoodsLayer l, Color horizon) {
     // Fog lying in the forest: thin up in the crowns, thickest among the
@@ -950,7 +984,7 @@ class SkogsraGame extends Game {
       if (r.nextDouble() > .5) continue;
       final x = (k + .5) * step + (r.nextDouble() - .5) * step * .5;
       if (x < w * .15) continue;
-      if (xs.any((lx) => x - lx > -230 * u && x - lx < 160 * u)) continue;
+      if (!_clearOfLights(x, 200 * u, 100 * u)) continue;
       out.add(_giantCache.putIfAbsent(k, () => geo.giant(x, k * 31 + 7)));
     }
     // Stones and stumps along the path, small ones often, so the ground is a
@@ -962,10 +996,21 @@ class SkogsraGame extends Game {
       final r = Random(k * 104729 + 11);
       if (r.nextDouble() > .7) continue;
       final x = (k + r.nextDouble()) * sStep;
-      if (xs.any((lx) => x - lx > -210 * u && x - lx < 70 * u)) continue;
+      if (!_clearOfLights(x, 130 * u, 20 * u)) continue;
       out.add(_stoneCache.putIfAbsent(k, () => geo.pathStone(x, k * 17 + 5)));
     }
     return out;
+  }
+
+  /// Whether world [x] is clear of every light: from [before] left of the
+  /// light to [after] right of where the character stands past its board.
+  bool _clearOfLights(double x, double before, double after) {
+    for (var i = 0; i < xs.length; i++) {
+      final d = x - xs[i];
+      if (d <= -before || d > 700 * u) continue;
+      if (x < _standX(i) + after) return false;
+    }
+    return true;
   }
 
   final _stoneCache = <int, Path>{};
@@ -1183,28 +1228,12 @@ class SkogsraGame extends Game {
     }
   }
 
-  /// Where the board of light [i] stands: before the light, clear of it.
+  /// Where the board of light [i] stands: past the light, clear of it.
   double _signX(int i) {
     final e = _entries[i];
-    // How far the object reaches to the left of its light, in object units.
-    const left = {
-      'lantern': 26.0,
-      'candle': 26.0,
-      'hanging': 54.0,
-      'tent': 72.0,
-      'fireflies': 44.0,
-      'mushrooms': 30.0,
-      'moss': 42.0,
-      'flowers': 32.0,
-      'wisp': 28.0,
-      'hollow': 48.0,
-    };
-    final objHalf = left[e.kindId] != null
-        ? left[e.kindId]! * _objScale
-        : _standOff(e.kindId) - 16 * _fu;
-    return xs[i] -
-        objHalf -
-        10 * _fu -
+    return xs[i] +
+        _reach(e.kindId) * _objScale +
+        10 * _fu +
         SignArt.size(e.id.hashCode, _fu).width / 2;
   }
 

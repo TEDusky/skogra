@@ -15,7 +15,7 @@ import 'package:flutter/painting.dart'
 
 import 'palette.dart';
 
-/// The wooden board in front of each light: a marker that something got
+/// The wooden board past each light (to its right): a marker that something got
 /// finished here. No text (labels are long; Detail shows them). Dark wood on
 /// two posts: a silhouette in the dark, faintly warmed by its own light.
 ///
@@ -102,14 +102,14 @@ class SignArt {
       ..lineTo(-hw + j() * .5, hh - 3 * u)
       ..lineTo(-hw + j() * .5, -hh + 2 * u)
       ..close();
-    // The light is to the right (the board stands before it): the near end
-    // of the plank catches more of it.
+    // The light is to the left (the board stands past it): the near end of
+    // the plank catches more of it.
     c.drawPath(
       plank,
       Paint()
         ..shader = ui.Gradient.linear(
-          Offset(-hw, 0),
           Offset(hw, 0),
+          Offset(-hw, 0),
           [
             mixColor(Pal.objectInk, tint, l * .03),
             board,

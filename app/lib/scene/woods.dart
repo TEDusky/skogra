@@ -1,14 +1,12 @@
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui';
-
-import 'spruce_shapes.dart';
-import 'svg_path.dart';
 
 /// What grows on a layer.
 enum Growth {
-  /// Faceted peaks, no trees (the ridge itself is the shape).
-  mountains,
+  /// Big mountains, each its own shape with a face in the moonlight and
+  /// snow on the high ones. Drawn by the scene from [WoodsGeometry.mountains],
+  /// not from chunks.
+  massif,
 
   /// Rolling hills: the ridge itself is the shape, gentler than mountains.
   hills,
@@ -27,6 +25,26 @@ enum Growth {
 
   /// Foreground: curved grass clumps and boulders.
   foreground,
+}
+
+/// One mountain of a massif layer, in layer coordinates: the whole shape,
+/// the face in the moonlight, its snow and the part of the snow in the
+/// moonlight. Each is drawn in its own tone over the one before.
+class Mountain {
+  const Mountain({
+    required this.x0,
+    required this.x1,
+    required this.height,
+    required this.body,
+    required this.lit,
+    required this.snow,
+    required this.snowLit,
+  });
+
+  /// Left and right foot.
+  final double x0, x1;
+  final double height;
+  final Path body, lit, snow, snowLit;
 }
 
 /// One silhouette layer of the woods.
@@ -49,6 +67,7 @@ class WoodsLayer {
     this.shrubs = 0,
     this.crown = .93,
     this.clearings = 0,
+    this.uniform = false,
   });
 
   final String name;
@@ -90,69 +109,93 @@ class WoodsLayer {
   /// which the hills behind show (0 = an unbroken forest).
   final double clearings;
 
+  /// Trees all of one cut (no per-tree outline, droop or odd boughs): for
+  /// the rows close up, where differences read as faults.
+  final bool uniform;
+
   bool get lit => albedo != const Color(0xFF000000);
 }
 
 const _noLight = Color(0xFF000000);
 
 const woodsLayers = <WoodsLayer>[
+  // Big mountains, far off: they hardly move, and the tall ones keep snow.
   WoodsLayer(
     name: 'far mountains',
-    px: .05,
+    px: .04,
     py: .35,
-    depth: .16,
+    depth: .2,
     albedo: _noLight,
-    base: .52,
-    amp: .15,
-    growth: Growth.mountains,
-    gap: [70, 130],
-    mist: true,
-  ),
-  WoodsLayer(
-    name: 'near mountains',
-    px: .11,
-    py: .4,
-    depth: .3,
-    albedo: _noLight,
-    base: .575,
-    amp: .09,
-    growth: Growth.mountains,
-    gap: [50, 95],
-    mist: true,
-  ),
-  WoodsLayer(
-    name: 'far hills',
-    px: .2,
-    py: .46,
-    depth: .4,
-    albedo: _noLight,
-    base: .6,
-    amp: .032,
-    growth: Growth.hills,
-    mist: true,
-  ),
-  WoodsLayer(
-    name: 'near hills',
-    px: .34,
-    py: .54,
-    depth: .55,
-    albedo: _noLight,
-    base: .655,
-    amp: .026,
-    growth: Growth.hills,
+    base: .63,
+    amp: 0,
+    growth: Growth.massif,
+    gap: [300, 420],
+    height: [.3, .42],
     mist: true,
     mistA: .3,
   ),
   WoodsLayer(
-    name: 'low hills',
-    px: .52,
-    py: .64,
-    depth: .69,
-    albedo: Color(0xFF3A4A3E),
-    base: .71,
-    amp: .018,
-    growth: Growth.hills,
+    name: 'near mountains',
+    px: .09,
+    py: .42,
+    depth: .34,
+    albedo: _noLight,
+    base: .655,
+    amp: 0,
+    growth: Growth.massif,
+    gap: [170, 260],
+    height: [.12, .2],
     mist: true,
+  ),
+  // A band of small spruces at the foot of the mountains, close together.
+  WoodsLayer(
+    name: 'far forest',
+    px: .2,
+    py: .48,
+    depth: .46,
+    albedo: _noLight,
+    base: .655,
+    amp: .01,
+    growth: Growth.spires,
+    gap: [.3, .6],
+    height: [.045, .09],
+    crown: .95,
+    mist: true,
+  ),
+  // The forest by the trail: tall spruces, their trunks standing in the fog.
+  WoodsLayer(
+    name: 'forest',
+    px: .42,
+    py: .6,
+    depth: .66,
+    albedo: Color(0xFF3A4A3E),
+    base: .715,
+    amp: .014,
+    growth: Growth.spires,
+    gap: [.4, .85],
+    height: [.14, .3],
+    shrubs: .012,
+    crown: .84,
+    mist: true,
+    mistA: .3,
+  ),
+  // A few big spruces between the forest and the path, closer to the
+  // wanderer: bare trunks rising out of the fog, far apart so they frame the
+  // forest behind instead of hiding it.
+  WoodsLayer(
+    name: 'near forest',
+    px: .62,
+    py: .75,
+    depth: .78,
+    albedo: Color(0xFF5A6848),
+    base: .775,
+    amp: .012,
+    growth: Growth.spires,
+    gap: [.9, 2.2],
+    height: [.32, .55],
+    clearings: .3,
+    crown: .72,
+    uniform: true,
   ),
   pathLayer,
 ];
@@ -219,11 +262,9 @@ class WoodsGeometry {
     return l == undergrowthLayer ? 11 : 10;
   }
 
-  /// Ridge height at layer-x [x]. Mountains are faceted (straight lines
-  /// between peaks), everything else rolls gently.
+  /// Ridge height at layer-x [x]: the ground rolls gently.
   double ridge(WoodsLayer l, double x) {
     final i = _index(l);
-    if (l.growth == Growth.mountains) return _peaks(l, i, x);
     final ph1 = i * 1.7 + 0.3, ph2 = i * 2.9 + 1.1;
     final s = u * 1.6;
     return h * l.base +
@@ -237,38 +278,174 @@ class WoodsGeometry {
   /// Ground height on the path at world x (the path has parallax 1).
   double ground(double x) => ridge(pathLayer, x);
 
-  // Jittered grid of peaks and saddles, hashed so any x gives the same line.
-  double _peaks(WoodsLayer l, int li, double x) {
-    final step = (l.gap[0] + l.gap[1]) / 2 * u;
-    final k = (x / step).floor();
-    Offset pt(int j) {
-      final jx = (_hash(li, j, 1) - .5) * step * .7;
-      final high = j.isEven;
-      final r = _hash(li, j, 2);
-      // Every few peaks one stands out.
-      final big = _hash(li, j, 3) > .78 ? 1.0 : .62;
-      final y = high
-          ? h * l.base - h * l.amp * (.45 + .55 * r) * big
-          : h * l.base - h * l.amp * (.05 + .25 * r);
-      return Offset(j * step + jx, y);
-    }
-
-    var j = k;
-    if (pt(j).dx > x) {
-      j--;
-    } else if (pt(j + 1).dx <= x) {
-      j++;
-    }
-    final b = pt(j), c = pt(j + 1);
-    final t = ((x - b.dx) / (c.dx - b.dx)).clamp(0.0, 1.0);
-    return b.dy + (c.dy - b.dy) * t;
-  }
-
   double _hash(int a, int b, int c) {
     var x = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791) ^ seed;
     x = (x ^ (x >> 13)) * 1274126177;
     x = x ^ (x >> 16);
     return (x & 0xFFFFFF) / 0xFFFFFF;
+  }
+
+  final _mountainCache = <int, Mountain>{};
+
+  /// The mountains of a massif layer that reach into layer-x [x0, x1], back
+  /// to front: the tall ones stand behind, the lower ones in front of them.
+  List<Mountain> mountains(WoodsLayer l, double x0, double x1) {
+    final li = _index(l);
+    final step = (l.gap[0] + l.gap[1]) / 2 * u;
+    // The widest a mountain can be on either side of its peak.
+    final reach = h * l.height[1] * 1.3 * 2;
+    final a = ((x0 - reach) / step).floor(), b = ((x1 + reach) / step).ceil();
+    final out = <Mountain>[];
+    for (var k = a; k <= b; k++) {
+      final m = _mountainCache.putIfAbsent(
+        li * 100000 + k + 50000,
+        () => _mountain(l, li, k, step),
+      );
+      if (m.x1 >= x0 && m.x0 <= x1) out.add(m);
+    }
+    out.sort((p, q) => q.height.compareTo(p.height));
+    return out;
+  }
+
+  /// One mountain: steep near the peak, easing out towards the foot, each
+  /// side its own length. The moon is to the right: the right flank down
+  /// from the peak to a jagged crease is its lit face. A high one has snow
+  /// with a ragged lower edge.
+  Mountain _mountain(WoodsLayer l, int li, int k, double step) {
+    final r = Random(seed * 31 + li * 7919 + k * 104729);
+    final x = k * step + (r.nextDouble() - .5) * step * .6;
+    var mh = h * (l.height[0] + r.nextDouble() * (l.height[1] - l.height[0]));
+    // Now and then one towers over the rest.
+    if (r.nextDouble() > .75) mh *= 1.3;
+    final base = h * l.base;
+    final top = Offset(x, base - mh);
+
+    // Points from the peak down one side: x moving out, y only down.
+    List<Offset> side(double s) {
+      final sw = mh * (1.2 + r.nextDouble() * .7);
+      final n = 6 + r.nextInt(3);
+      final pts = <Offset>[top];
+      for (var i = 1; i <= n; i++) {
+        final t = i / n;
+        final fx = t + (r.nextDouble() - .5) * .6 / n;
+        final fy = pow(t, .85) + (r.nextDouble() - .5) * .5 / n;
+        var y = top.dy + mh * 1.15 * fy;
+        if (y < pts.last.dy + 1) y = pts.last.dy + 1;
+        pts.add(Offset(x + s * sw * fx, y));
+      }
+      return pts;
+    }
+
+    final right = side(1), left = side(-1);
+    // Where a side passes height [y] (the sides only go down).
+    double xAt(List<Offset> pts, double y) {
+      for (var i = 1; i < pts.length; i++) {
+        if (pts[i].dy >= y) {
+          final a = pts[i - 1], b = pts[i];
+          return a.dx + (b.dx - a.dx) * (y - a.dy) / (b.dy - a.dy);
+        }
+      }
+      return pts.last.dx;
+    }
+
+    // Clockwise: peak, down the right, along the bottom, up the left.
+    final body = Path()..moveTo(top.dx, top.dy);
+    for (final o in right.skip(1)) {
+      body.lineTo(o.dx, o.dy);
+    }
+    body
+      ..lineTo(right.last.dx, h * 2.4)
+      ..lineTo(left.last.dx, h * 2.4);
+    for (final o in left.reversed) {
+      body.lineTo(o.dx, o.dy);
+    }
+    body.close();
+
+    // The lit face: down the right ridge, then back up a jagged crease.
+    final ly = top.dy + mh * (.55 + r.nextDouble() * .3);
+    final lx = xAt(right, ly);
+    final creaseFoot = Offset(x + (lx - x) * (.1 + r.nextDouble() * .25), ly);
+    final lit = Path()..moveTo(top.dx, top.dy);
+    for (final o in right.skip(1).where((o) => o.dy < ly)) {
+      lit.lineTo(o.dx, o.dy);
+    }
+    lit
+      ..lineTo(lx, ly)
+      ..lineTo(creaseFoot.dx, creaseFoot.dy);
+    const creaseN = 4;
+    for (var j = creaseN - 1; j > 0; j--) {
+      final f = j / creaseN;
+      final cx = x + (creaseFoot.dx - x) * f;
+      final cy = top.dy + (ly - top.dy) * f;
+      // The crease wanders a little either way, never out of the face.
+      lit.lineTo(cx + (r.nextDouble() - .5) * mh * .08 * f, cy);
+    }
+    lit.close();
+    // Spurs: ridges running down from a shoulder towards us, their sides
+    // to the moon lit too. A thin sliver below a point of each side.
+    for (final (pts, s) in [(left, -1.0), (right, 1.0)]) {
+      for (var i = 2; i < pts.length - 2; i++) {
+        if (r.nextDouble() > .35) continue;
+        final a = pts[i];
+        final len = mh * (.18 + r.nextDouble() * .2);
+        // Towards the middle of the mountain and down.
+        final inward = -s * len * (.25 + r.nextDouble() * .25);
+        final b = Offset(a.dx + inward, a.dy + len);
+        final c = Offset(a.dx + inward - s * len * .12, a.dy + len * .8);
+        // Clockwise either side, like the face it may overlap.
+        final (p, q) = s > 0 ? (b, c) : (c, b);
+        lit
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(p.dx, p.dy)
+          ..lineTo(q.dx, q.dy)
+          ..close();
+      }
+    }
+
+    // Snow above a ragged line on the high ones.
+    final snowF = ((mh / h - .24) * 1.6).clamp(0.0, .34);
+    final snow = Path();
+    if (snowF > .04) {
+      final sy = top.dy + mh * snowF;
+      final rx = xAt(right, sy), lx2 = xAt(left, sy);
+      snow.moveTo(top.dx, top.dy);
+      for (final o in right.skip(1).where((o) => o.dy < sy)) {
+        snow.lineTo(o.dx, o.dy);
+      }
+      snow.lineTo(rx, sy);
+      // Irregular: teeth of different widths, most short, now and then a
+      // long tongue of snow down a gully.
+      var f = 0.0, down = true;
+      while (true) {
+        f += .04 + r.nextDouble() * .11;
+        if (f >= 1) break;
+        final dy = down
+            ? mh *
+                  (r.nextDouble() < .25
+                      ? .1 + r.nextDouble() * .12
+                      : .02 + r.nextDouble() * .05)
+            : mh * r.nextDouble() * .015;
+        snow.lineTo(rx + (lx2 - rx) * f, sy + dy);
+        down = !down;
+      }
+      snow.lineTo(lx2, sy);
+      for (final o in left.skip(1).where((o) => o.dy < sy).toList().reversed) {
+        snow.lineTo(o.dx, o.dy);
+      }
+      snow.close();
+    }
+    final snowLit = snowF > .04
+        ? Path.combine(PathOperation.intersect, snow, lit)
+        : Path();
+    return Mountain(
+      x0: left.last.dx,
+      x1: right.last.dx,
+      height: mh,
+      body: body,
+      lit: lit,
+      snow: snow,
+      snowLit: snowLit,
+    );
   }
 
   Path chunk(WoodsLayer l, int c) {
@@ -290,7 +467,7 @@ class WoodsGeometry {
     final r = Random(seed * 7919 + _index(l) * 104729 + c);
 
     // Ground body, clockwise: along the ridge, down, back along the bottom.
-    final stepX = (l.growth == Growth.mountains ? 4 : 6) * u;
+    final stepX = 6 * u;
     p.moveTo(x0, ridge(l, x0));
     for (var x = x0; x <= x1; x += stepX) {
       p.lineTo(x, ridge(l, x));
@@ -305,7 +482,7 @@ class WoodsGeometry {
         h * (l.height[0] + r.nextDouble() * (l.height[1] - l.height[0]));
 
     switch (l.growth) {
-      case Growth.mountains:
+      case Growth.massif:
         break;
       case Growth.hills:
         break;
@@ -345,8 +522,6 @@ class WoodsGeometry {
     return p;
   }
 
-  /// A big spruce standing right by the path, rooted on it, so the character
-  /// walks among trees, not in front of a backdrop. [x] is world x.
   /// A big spruce rooted on the path at world [x]: the crown high on a bare
   /// trunk, roots flaring into the ground.
   Path giant(double x, int seed) {
@@ -355,7 +530,20 @@ class WoodsGeometry {
     final y = ground(x) + 3 * u;
     final th = h * (1.0 + r.nextDouble() * .2);
     final tk = th * .02;
-    _spruce(p, x, y, th, r, crown: .5 + r.nextDouble() * .1, trunk: tk);
+    // Out in the open by the path a spruce keeps its boughs almost to the
+    // ground (only in the dense forest do the trunks stand bare), and a tall
+    // old one is slim.
+    _spruce(
+      p,
+      x,
+      y,
+      th,
+      r,
+      crown: .87 + r.nextDouble() * .07,
+      trunk: tk,
+      slim: .72,
+      vary: false,
+    );
     // Roots flaring into the ground. Clockwise: up, across, down.
     p
       ..moveTo(x - tk * 3.2, y)
@@ -473,6 +661,7 @@ class WoodsGeometry {
           r,
           crown: crown,
           trunk: th * (.016 + r.nextDouble() * .006) * stout,
+          vary: !l.uniform,
         );
         // Spacing in the same measure as before: tw was about 1.7 half-widths.
         tw = half * 1.7;
@@ -482,10 +671,10 @@ class WoodsGeometry {
   }
 
   /// Scale of things on the forest floor per layer (1 = the nearest).
-  static const _floorScale = {'deep forest': .62};
+  static const _floorScale = {'forest': .62};
 
-  /// Not every tree is a full-grown spruce: about one in six is a dead snag
-  /// or a young spruce. Returns false to draw a spruce instead.
+  /// Not every tree is a full-grown spruce: about one in ten is a young one.
+  /// Returns false to draw a full-grown spruce instead.
   bool _odd(
     WoodsLayer l,
     double x,
@@ -495,16 +684,7 @@ class WoodsGeometry {
     required void Function(double) out,
   }) {
     if (!_floorScale.containsKey(l.name)) return false;
-    final v = r.nextDouble();
-    final tw =
-        th * (.016 + r.nextDouble() * .006) * (l.crown < .75 ? 1.6 : 1.25);
-    if (v < .07) {
-      final sh = th * (.45 + r.nextDouble() * .35);
-      _snag(p0!, x, y, sh, max(tw, 1.2 * u), r);
-      out(sh * .22);
-      return true;
-    }
-    if (v < .16) {
+    if (r.nextDouble() < .1) {
       final yh = th * (.28 + r.nextDouble() * .2);
       _spruce(p0!, x, y, yh, r);
       out(yh * .3);
@@ -515,50 +695,6 @@ class WoodsGeometry {
 
   // The path being built, for _odd (set by _codeForest).
   Path? p0;
-
-  /// A dead tree: broken off, a few bare branches reaching up. Clockwise.
-  void _snag(Path p, double x, double y, double h, double tw, Random r) {
-    final lean = (r.nextDouble() - .5) * h * .06;
-    final top = y - h;
-    p
-      ..moveTo(x - tw * 1.8, y + 4 * u)
-      ..lineTo(x - tw, y - h * .03)
-      ..lineTo(x - tw * .6 + lean, top + h * .06)
-      ..lineTo(x - tw * .2 + lean, top - h * .03)
-      ..lineTo(x + tw * .1 + lean, top + h * .04)
-      ..lineTo(x + tw * .4 + lean, top)
-      ..lineTo(x + tw * .65 + lean, top + h * .08)
-      ..lineTo(x + tw, y - h * .03)
-      ..lineTo(x + tw * 1.8, y + 4 * u)
-      ..close();
-    final n = 3 + r.nextInt(3);
-    for (var i = 0; i < n; i++) {
-      final by = top + h * (.12 + r.nextDouble() * .6);
-      final side = i.isEven ? 1.0 : -1.0;
-      // Short, stout stubs: long thin ones read as blades across the trees.
-      final len = min(h * (.04 + r.nextDouble() * .05), tw * 5);
-      final th = tw * .45;
-      final a = Offset(x + side * tw * .2, by + th);
-      final b = Offset(x + side * tw * .2, by - th);
-      final tip = Offset(
-        x + side * (tw + len),
-        by - len * (.5 + r.nextDouble() * .5),
-      );
-      if (side > 0) {
-        p
-          ..moveTo(b.dx, b.dy)
-          ..lineTo(tip.dx, tip.dy)
-          ..lineTo(a.dx, a.dy)
-          ..close();
-      } else {
-        p
-          ..moveTo(a.dx, a.dy)
-          ..lineTo(tip.dx, tip.dy)
-          ..lineTo(b.dx, b.dy)
-          ..close();
-      }
-    }
-  }
 
   /// The forest floor: bushes, fallen logs, fern clumps and stumps between
   /// the trees, so the forest grows out of the ground instead of standing on
@@ -642,41 +778,15 @@ class WoodsGeometry {
     }
   }
 
-  /// The spruce silhouettes, each scaled to height 1 with the foot of its
-  /// trunk at (0, 0). Parsed once.
-  /// Each as drawn and mirrored, both wound clockwise like every other shape
-  /// in a layer (a mirrored copy wound the other way would cancel a
-  /// neighbour where they overlap and punch a hole), and its aspect.
-  static final List<(Path, Path, double)> _spruces = [
-    for (final d in spruceSvgPaths) _normalised(parseSvgContours(d)),
-  ];
-
-  static (Path, Path, double) _normalised(List<List<Offset>> cs) {
-    // The shapes have no holes: every contour is a solid piece.
-    final cw = [
-      for (final c in cs) contourArea(c) > 0 ? c : c.reversed.toList(),
-    ];
-    final pts = cw.expand((c) => c);
-    final x0 = pts.map((o) => o.dx).reduce(min);
-    final x1 = pts.map((o) => o.dx).reduce(max);
-    final y0 = pts.map((o) => o.dy).reduce(min);
-    final y1 = pts.map((o) => o.dy).reduce(max);
-    final k = 1 / (y1 - y0), mid = (x0 + x1) / 2;
-    Offset norm(Offset o) => Offset((o.dx - mid) * k, (o.dy - y1) * k);
-    final mirrored = [for (final c in cw) c.reversed.toList()];
-    return (
-      contoursToPath(cw, norm),
-      contoursToPath(mirrored, (o) {
-        final n = norm(o);
-        return Offset(-n.dx, n.dy);
-      }),
-      (x1 - x0) / (y1 - y0),
-    );
-  }
-
-  /// A spruce from the silhouettes: one of the shapes, mirrored or not, a
-  /// little wider or narrower. [crown] below 1 lifts the crown onto a bare
-  /// trunk of half-width [trunk]. Returns the crown's half-width.
+  /// A spruce in the same language as the mountains: straight edges, a sharp
+  /// tip, and tiers of branches cut as a sawtooth whose teeth droop a little.
+  /// Each side has its own branch lengths and the tip leans a little. With
+  /// [vary], further back, each tree also gets its own outline (a little
+  /// slimmer or fuller), width, droop and lean, and now and then a short or a
+  /// long bough. Close up the trees stay [vary] = false: all of one cut, so
+  /// the front rows read as one forest. [crown] below 1 lifts the crown onto
+  /// a bare trunk of half-width [trunk]. [slim] narrows the whole crown.
+  /// Clockwise. Returns the crown's half-width.
   double _spruce(
     Path p,
     double x,
@@ -685,34 +795,95 @@ class WoodsGeometry {
     Random r, {
     double crown = 1,
     double? trunk,
+    double slim = 1,
+    bool vary = true,
   }) {
-    final (asDrawn, mirrored, aspect) = _spruces[r.nextInt(_spruces.length)];
-    final shape = r.nextBool() ? asDrawn : mirrored;
     final ch = h * crown;
-    final sx = ch * (.85 + r.nextDouble() * .3);
-    // The crown's own short trunk stands on top of the bare one.
-    final foot = y - (h - ch);
-    final m = Float64List(16)
-      ..[0] = sx
-      ..[5] = ch
-      ..[10] = 1
-      ..[12] = x
-      ..[13] = foot
-      ..[15] = 1;
-    p.addPath(shape, Offset.zero, matrix4: m);
-    if (crown < 1) {
-      final tw = trunk ?? ch * .02;
-      // Clockwise: up the left side, across the top, down the right.
-      p
-        ..moveTo(x - tw * 1.7, y + 4 * u)
-        ..lineTo(x - tw, y - h * .015)
-        ..lineTo(x - tw * .7, foot - ch * .12)
-        ..lineTo(x + tw * .7, foot - ch * .12)
-        ..lineTo(x + tw, y - h * .015)
-        ..lineTo(x + tw * 1.7, y + 4 * u)
-        ..close();
+    final top = y - h;
+    // The crown ends a little above where the trunk comes out of it.
+    final cb = y - (h - ch) - ch * .04;
+    final hw = ch * ((vary ? .17 : .18) + r.nextDouble() * .07) * slim;
+    // More tiers on bigger trees: every tier about the same size on screen.
+    final n =
+        (ch / (13 * u)).round().clamp(5, 26) +
+        (vary ? r.nextInt(3) - 1 : r.nextInt(2));
+    final step = (cb - top) / n;
+    final lean = (r.nextDouble() - .5) * hw * (vary ? .4 : .25);
+    // The tree's own character: below 1 it fills out a little faster under
+    // the tip, above 1 it widens more slowly. Kept near 1: further out the
+    // trees turn into blobs or needles.
+    final form = vary ? .84 + r.nextDouble() * .24 : .92;
+    final droop = vary ? .75 + r.nextDouble() * .4 : 1.0;
+    final notch = vary ? .52 + r.nextDouble() * .14 : .5;
+    final big = ch > 220 * u;
+
+    // One side, from just below the tip down: each tier's branch tip, out
+    // and drooping, then back in and a little up under it.
+    List<Offset> side(double s) {
+      final pts = <Offset>[];
+      for (var i = 1; i <= n; i++) {
+        final t = i / n;
+        final ty = top + step * i;
+        final cx = x + lean * (1 - t);
+        // Widest about four fifths down, then the boughs get shorter again:
+        // the crown rounds off at the bottom instead of ending in a skirt.
+        // A crown high on a bare trunk rounds off more. Close up only the two
+        // lowest tiers are shorter.
+        final taper = !vary
+            ? (i == n ? .68 : (i == n - 1 ? .86 : 1.0))
+            : t < .76
+            ? 1.0
+            : 1 - (crown < .9 ? .48 : .36) * pow((t - .76) / .24, 1.4);
+        // Now and then a short bough or a long one.
+        final v = vary ? r.nextDouble() : .5;
+        final odd = v < .1 ? .72 : (v > .94 ? 1.1 : 1.0);
+        final bw =
+            hw * pow(t, form) * taper * (.78 + r.nextDouble() * .34) * odd;
+        final tip = Offset(
+          cx + s * bw,
+          ty + step * (.2 + r.nextDouble() * .2) * droop,
+        );
+        if (big && i > 2) {
+          // On a big tree the long edge of each tier gets a small tooth of
+          // its own, so it does not read as one ruler line.
+          final m = Offset.lerp(pts.last, tip, .55)!;
+          pts
+            ..add(Offset(m.dx + s * bw * .03, m.dy + step * .09))
+            ..add(Offset(m.dx - s * bw * .01, m.dy + step * .04));
+        }
+        pts.add(tip);
+        if (i < n) {
+          pts.add(
+            Offset(
+              cx + s * bw * (notch + r.nextDouble() * .18),
+              ty + step * (.02 + r.nextDouble() * .1),
+            ),
+          );
+        }
+      }
+      return pts;
     }
-    return sx * aspect / 2;
+
+    final right = side(1), left = side(-1);
+    final tw = trunk ?? max(ch * .022, .8 * u);
+    p.moveTo(x + lean, top);
+    for (final o in right) {
+      p.lineTo(o.dx, o.dy);
+    }
+    // Under the lowest tier up and in to the trunk (the boughs hang from it),
+    // down the trunk, and up the other side.
+    p
+      ..lineTo(x + tw, cb - step * .9)
+      ..lineTo(x + tw * 1.15, y - h * .015)
+      ..lineTo(x + tw * 1.7, y + 4 * u)
+      ..lineTo(x - tw * 1.7, y + 4 * u)
+      ..lineTo(x - tw * 1.15, y - h * .015)
+      ..lineTo(x - tw, cb - step * .9);
+    for (final o in left.reversed) {
+      p.lineTo(o.dx, o.dy);
+    }
+    p.close();
+    return hw;
   }
 
   /// Leafy crown: an irregular blob on a tapered, forked trunk.

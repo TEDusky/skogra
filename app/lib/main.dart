@@ -12,9 +12,12 @@ import 'trail/demo.dart';
 import 'trail/light_picker.dart';
 import 'trail/trail_layout.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Portrait only: the trail is laid out for a tall screen. (Also set in
+  // AndroidManifest.xml and Info.plist, so it holds before Flutter starts.)
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const SkogsraApp());
 }
 

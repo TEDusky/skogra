@@ -40,8 +40,8 @@ Position is not stored. It comes from the order of receipts and the gaps between
 
 Budget: about **100 EUR**, for when code is not enough.
 
-- **In code (free):** sky, clock, mountains and hills, fog, stones and stumps, the light objects, the board, the wanderer and its walk, glows, rim light. Asset packs were tried (trees, lights, props) and none matched the silhouette style.
-- **Spruces (free, CC0):** two flat spruce silhouettes from OpenClipart ("Tree silhouettes" by Chrisdesign, public domain; freesvg.org #2399 and #7132). Their SVG path data is in `app/lib/scene/spruce_shapes.dart`, parsed at start; every spruce on the path is one of them, mirrored and stretched. Code-drawn spruces never read as trees.
+- **In code (free):** sky, clock, mountains (moonlit faces, snow), spruces, fog, stones and stumps, the light objects, the board, the wanderer and its walk, glows, rim light. Asset packs were tried (trees, lights, props) and none matched the silhouette style.
+- **Spruces:** drawn in code in the same language as the mountains: straight edges, a sharp tip, tiers cut as a drooping sawtooth. Realistic CC0 silhouettes (OpenClipart, freesvg.org #2399 and #7132) were tried and read as trees, but clashed with the geometric mountains; their path data and parser are still in `app/lib/scene/spruce_shapes.dart` and `svg_path.dart`, unused.
 - **Bought or commissioned:** only if code is not enough. Every pack must allow commercial use; bought files are never committed (art/assets/ is ignored).
 
 ## Later

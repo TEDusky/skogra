@@ -36,6 +36,9 @@ class Pal {
   /// Glow around the clock, the moon of this sky.
   static const halo = Color(0xFFD6D0E6);
 
+  /// Moonlight: cold, a little blue, against the warm lights on the trail.
+  static const moon = Color(0xFF9FB6E6);
+
   /// Ink of the light objects themselves (post, lantern frame, cabin walls).
   static const objectInk = Color(0xFF06080E);
 }

@@ -10,7 +10,7 @@ Horizontal. A character walks along it and lights a light for every finished thi
 
 ## The character
 
-- Idle: stands just past the last light, at the end of the path.
+- Idle: stands just past the last light and its board, at the end of the path.
 - Placing: walks from where it stands to the new spot and lights it.
 - Not controlled by the player. Tapping it does nothing. *(prototype)*
 - Who it is: a pilgrim. A dark silhouette in a hooded cloak, only the eyes showing; a staff in the front hand with a small lantern hanging from its crook. The fire it carries is the fire it leaves: every light on the trail is lit from it. Its lantern gives a faint warm light that walks along. No name, no story, no customization. *(drawn in code)*
@@ -82,7 +82,7 @@ After the note step (saved or skipped):
 
 ## The board
 
-- Every light has a small wooden board in front of it (on the left, so the character passes it before reaching the light). It only marks that something got finished here: no text (labels can be long; Detail shows them). *(prototype)*
+- Every light has a small wooden board past it (on the right; the character, idle at the last light, stands just past that board). It only marks that something got finished here: no text (labels can be long; Detail shows them). *(prototype)*
 - Dark wood. Its own light warms it a little, towards the light; in the dark it is a silhouette like the rest.
 - Appears with its light, when the light is lit. Dims with the light under the tag filter.
 - Tapping the board works like tapping its light.
@@ -98,7 +98,7 @@ First launch: dark woods, the character at the start of the path, no lights.
 
 ## Rendering *(prototype)*
 
-Dark silhouette layers: far and near mountains, three layers of rolling hills, dense fog, then the path the wanderer walks on. The only trees stand on the path itself: now and then a big spruce (about one every two to three screens, never by a light), with stones and stumps between. Light falls on what is near it and fades with depth: the path and what stands on it take most of it, the low hills a little, the rest none. The fog lies between the hills and the path: the hills sink into it, and a light glows in it. Inside a light's reach, the edges of silhouettes that face it catch a thin line of light (rim light): the character, the light object, its board, the trees and stones on the path and the top of the path. That is what ties the wanderer, the light and the scene together.
+Dark silhouette layers. One language throughout: straight edges and flat facets. Far back, big mountains: each its own shape, its right flank lit by the cold blue moon, the tall ones with snow above a ragged line. In front of them lower mountains, then a band of small spruces at their foot and the forest by the trail: tall stylized spruces (a sharp tip, tiers cut as a drooping sawtooth) whose trunks stand in dense fog, and in front of it a few big spruces closer to the trail, far apart, their bare trunks rising out of the fog. Then the path the wanderer walks on, with now and then a big spruce (about one every two to three screens, never by a light) and stones and stumps between. Light falls on what is near it and fades with depth: the path and what stands on it take most of it, the near spruces and the forest by the trail less, the rest none. The fog lies between the forest and the path: the trunks sink into it, and a light glows in it. Inside a light's reach, the edges of silhouettes that face it catch a thin line of light (rim light): the character, the light object, its board, the trees and stones on the path and the top of the path. That is what ties the wanderer, the light and the scene together.
 
 Big trees grow right by the path, about one every two screens, never next to a light or its board, so the wanderer walks among trees, not in front of a backdrop. Small stones and stumps lie along the path.
 

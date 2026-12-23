@@ -29,11 +29,14 @@ Slices (app/)
 [ ] 4. List, Detail, About
 [x] Wooden board by each light: dark, no text (prototype)
 [x] fix light sources - they look child like atm
-[ ] fix camera movement and centering
-[ ] Zoom out / zoom in functionality 
+[x] Zoom out / zoom in functionality 
+[x] fix orientation (portrait only)
+[x] drevena tabula v pravo svetla
+[x] extend zoom out (min .45 -> .25)
+
+[ ] add another light objects
 [ ] get character
-[ ] fix orientation
-[ ] drevena tabula v pravo svetla
+[ ] fix camera movement and centering
 
 Later
 [ ] Prototype complete (slices 1–4)

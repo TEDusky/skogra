@@ -132,3 +132,20 @@ Path contoursToPath(List<List<Offset>> cs, Offset Function(Offset) map) {
   }
   return p;
 }
+
+/// A cheaper path from contours: straight lines through the segment ends
+/// only. Small shapes (a tree a few dozen pixels tall) look the same, and
+/// lines cost far less to fill than curves.
+Path contoursToPolygon(List<List<Offset>> cs, Offset Function(Offset) map) {
+  final p = Path();
+  for (final c in cs) {
+    final s = map(c[0]);
+    p.moveTo(s.dx, s.dy);
+    for (var i = 3; i < c.length; i += 3) {
+      final e = map(c[i]);
+      p.lineTo(e.dx, e.dy);
+    }
+    p.close();
+  }
+  return p;
+}
