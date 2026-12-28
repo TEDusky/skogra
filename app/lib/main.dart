@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'dev/dev_panel.dart';
+import 'platform/buzz.dart';
 import 'scene/palette.dart';
 import 'scene/scene_touches.dart';
 import 'scene/skogsra_game.dart';
@@ -141,13 +142,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     game
       ..remaining = left.inMilliseconds / session.state.length.inMilliseconds
       ..timeLeftLabel = _fmt(left + const Duration(milliseconds: 999));
-    if (session.timeUp() && buzz && _foreground) _buzz();
-  }
-
-  /// The clock reached zero with the app open: a short double buzz.
-  void _buzz() {
-    HapticFeedback.vibrate();
-    Future.delayed(const Duration(milliseconds: 220), HapticFeedback.vibrate);
+    if (session.timeUp() && buzz && _foreground) Buzz.sessionEnd();
   }
 
   void _stop() {

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The end of a session: a vibration, as an alarm's. Granted without asking. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="skogsra"
         android:name="${applicationName}"

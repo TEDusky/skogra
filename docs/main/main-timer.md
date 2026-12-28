@@ -54,7 +54,7 @@ Placing is the scene's: once the note step is answered, the session is idle agai
 
 ## Clock at zero
 
-- App open: short vibration, then Confirm. Two short buzzes through the system haptics, so none when haptics are off. *(prototype)*
+- App open: a vibration, then Confirm. Two long buzzes (450 ms each), as an alarm vibrates: also with touch haptics off. *(prototype)*
 - Back in the app after it ran out meanwhile: Confirm, no vibration.
 - App closed or in the background: a notification at the end time. Tapping it opens the app on Confirm.
 - The notification is scheduled at start and cancelled on stop.
