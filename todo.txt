@@ -33,14 +33,14 @@ Slices (app/)
 [x] fix orientation (portrait only)
 [x] drevena tabula v pravo svetla
 [x] extend zoom out (min .45 -> .25)
-[x] add another light objectss
-
-[ ] get character
+[x] add another light objects
+[x] get character
 [x] fix camera movement and centering
 
 Later
 [ ] Prototype complete (slices 1–4)
 [ ] Use it for 2 weeks
-[ ] Character walk cycle (pack or commission, budget ~100 EUR)
 [ ] Finalize about screen text
 [ ] Export / import before release
+[ ] add light soruce about mountains (moon)
+[ ] multiple palettes and moon position (still in night)
