@@ -10,6 +10,13 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
     await tester.pump(const Duration(milliseconds: 100));
+    // Lighting one without a session: on a fake trail only.
+    expect(find.text('light the next one'), findsNothing);
+    // The dev panel, folded away at first.
+    await tester.tap(find.text('dev'));
+    await tester.pump();
+    await tester.tap(find.text('10'));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('light the next one'), findsOneWidget);
 
     await tester.tap(find.text('light the next one'));

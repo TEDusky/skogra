@@ -90,6 +90,39 @@ class _PressState extends State<_Press> {
   );
 }
 
+/// Anything tappable that should press in like the rest.
+class Press extends StatelessWidget {
+  const Press({super.key, required this.onTap, required this.child});
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _Press(onTap: onTap, child: child);
+}
+
+/// A small warm light, as on the trail: one receipt.
+class LightDot extends StatelessWidget {
+  const LightDot({super.key, this.size = 6});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Pal.hold,
+      boxShadow: [
+        BoxShadow(
+          color: Pal.hold.withValues(alpha: .55),
+          blurRadius: size * 1.6,
+          spreadRadius: size * .2,
+        ),
+      ],
+    ),
+  );
+}
+
 /// A wide round button. Primary: white, filled, the one thing to do next.
 /// Otherwise a thin outline. Null [onTap]: not yet possible, faded.
 class PillButton extends StatelessWidget {
@@ -176,6 +209,8 @@ class LineField extends StatelessWidget {
     this.maxLines = 1,
     this.maxLength = 80,
     this.onSubmitted,
+    this.onChanged,
+    this.done = false,
   });
 
   final TextEditingController controller;
@@ -184,6 +219,10 @@ class LineField extends StatelessWidget {
   final int maxLines;
   final int maxLength;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+
+  /// One line that wraps: the keyboard says done, not a new line.
+  final bool done;
 
   @override
   Widget build(BuildContext context) {
@@ -201,10 +240,11 @@ class LineField extends StatelessWidget {
       maxLength: maxLength,
       textAlign: TextAlign.center,
       textCapitalization: TextCapitalization.sentences,
-      textInputAction: maxLines == 1
+      textInputAction: maxLines == 1 || done
           ? TextInputAction.done
           : TextInputAction.newline,
       onSubmitted: onSubmitted,
+      onChanged: onChanged,
       cursorColor: Pal.ui,
       cursorWidth: 1.6,
       style: Kit.field,
@@ -403,12 +443,17 @@ class _Cross extends CustomPainter {
 class _Chip extends StatelessWidget {
   const _Chip(
     this.label, {
+    super.key,
     required this.picked,
     required this.onTap,
     this.faint = false,
+    this.opens = false,
   });
   final String label;
   final bool picked, faint;
+
+  /// Opens a choice: a small chevron after the word.
+  final bool opens;
   final VoidCallback onTap;
 
   @override
@@ -428,18 +473,232 @@ class _Chip extends StatelessWidget {
       // As wide as the word, not the row.
       child: Center(
         widthFactor: 1,
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 160),
-          style: Kit.caps.copyWith(
-            fontSize: 11.5,
-            letterSpacing: 1.4,
-            color: picked ? Kit.ink : (faint ? Pal.uiDim : Pal.ui),
-          ),
-          child: Text(label),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 160),
+              style: Kit.caps.copyWith(
+                fontSize: 11.5,
+                letterSpacing: 1.4,
+                color: picked ? Kit.ink : (faint ? Pal.uiDim : Pal.ui),
+              ),
+              child: Text(label),
+            ),
+            if (opens) ...[
+              const SizedBox(width: 7),
+              CustomPaint(
+                size: const Size(8, 5),
+                painter: _Chevron(picked ? Kit.ink : Pal.ui, down: true),
+              ),
+            ],
+          ],
         ),
       ),
     ),
   );
+}
+
+/// The tag filter, shared by the trail and List: **All**, or one tag. Only
+/// tags that some receipt has, so it never leaves nothing to show.
+///
+/// [compact]: one chip with the filter as it is; tapped, the choice opens
+/// in a row, and picking closes it again. Otherwise the row is always open.
+class TagFilter extends StatefulWidget {
+  const TagFilter({
+    super.key,
+    required this.tags,
+    required this.selected,
+    required this.onChanged,
+    this.compact = false,
+  });
+
+  final List<String> tags;
+  final String? selected;
+  final ValueChanged<String?> onChanged;
+  final bool compact;
+
+  @override
+  State<TagFilter> createState() => _TagFilterState();
+}
+
+class _TagFilterState extends State<TagFilter> {
+  bool _open = false;
+
+  void _pick(String? t) {
+    widget.onChanged(t);
+    if (widget.compact) setState(() => _open = false);
+  }
+
+  bool _is(String? t) => t?.toLowerCase() == widget.selected?.toLowerCase();
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = widget.selected;
+    if (widget.compact && !_open) {
+      return _Chip(
+        key: const ValueKey('filter-closed'),
+        sel?.toUpperCase() ?? 'ALL',
+        picked: sel != null,
+        opens: true,
+        onTap: () => setState(() => _open = true),
+      );
+    }
+    return SingleChildScrollView(
+      key: const ValueKey('filter-open'),
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final t in [null, ...widget.tags]) ...[
+            _Chip(
+              t?.toUpperCase() ?? 'ALL',
+              picked: _is(t),
+              onTap: () => _pick(t),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A round control at the edge of a view, drawn as thinly as the clock.
+class RoundIcon extends StatelessWidget {
+  const RoundIcon({
+    super.key,
+    required this.painter,
+    required this.onTap,
+    this.label,
+  });
+
+  final CustomPainter painter;
+  final VoidCallback onTap;
+
+  /// What it does, for screen readers.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    child: _Press(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Pal.ui.withValues(alpha: .38), width: 1.2),
+        ),
+        child: CustomPaint(painter: painter),
+      ),
+    ),
+  );
+}
+
+/// About: a question mark.
+class QuestionMark extends CustomPainter {
+  const QuestionMark();
+
+  static final _tp = TextPainter(
+    text: const TextSpan(
+      text: '?',
+      style: TextStyle(
+        fontFamily: Kit.font,
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+        color: Pal.ui,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+
+  @override
+  void paint(Canvas c, Size s) =>
+      _tp.paint(c, s.center(Offset(-_tp.width / 2, -_tp.height / 2)));
+
+  @override
+  bool shouldRepaint(QuestionMark old) => false;
+}
+
+/// List: three lines, each after a dot, as receipts written down.
+class ListMark extends CustomPainter {
+  const ListMark();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final line = Paint()
+      ..color = Pal.ui
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final dot = Paint()..color = Pal.ui;
+    final m = s.center(Offset.zero);
+    for (final (dy, len) in const [(-5.5, 9.0), (0.0, 7.0), (5.5, 8.0)]) {
+      c.drawCircle(m + Offset(-7, dy), 1.4, dot);
+      c.drawLine(m + Offset(-3, dy), m + Offset(-3 + len, dy), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(ListMark old) => false;
+}
+
+/// Back: a chevron, top left of a page.
+class BackMark extends StatelessWidget {
+  const BackMark({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Back',
+    child: _Press(
+      onTap: onTap,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(
+          child: CustomPaint(
+            size: const Size(9, 16),
+            painter: _Chevron(Pal.ui),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Pointing left, or [down].
+class _Chevron extends CustomPainter {
+  _Chevron(this.color, {this.down = false});
+  final Color color;
+  final bool down;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = down ? 1.5 : 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    final path = down
+        ? (Path()
+            ..moveTo(0, 0)
+            ..lineTo(s.width / 2, s.height)
+            ..lineTo(s.width, 0))
+        : (Path()
+            ..moveTo(s.width, 0)
+            ..lineTo(0, s.height / 2)
+            ..lineTo(s.width, s.height));
+    c.drawPath(path, p);
+  }
+
+  @override
+  bool shouldRepaint(_Chevron old) => old.color != color || old.down != down;
 }
 
 /// A round − or + beside the clock. Held, it keeps stepping, quicker.

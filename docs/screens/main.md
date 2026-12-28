@@ -56,6 +56,8 @@ Arriving from Detail (**Show on trail**): Main, trail view, camera eases to that
 
 Running, the only control is stop (press and hold, so a stray tap cannot end a session). About is a ? on the timer view (a side of that screen, not on the clock), idle only. The list icon is top right of the trail view; you cannot pan there while the timer is active.
 
+How the controls look *(prototype)*: round and thin like the clock, in the top corners, and only once the view has arrived (they fade in at the timer view or the trail view, and out on the way between). **?** top right of the timer view. On the trail view, the list icon top right and the tag filter top left: one chip with the filter as it is (**All**, or the tag), which opens into a row of **All** and the tags on the receipts; picking one closes it. No tags on the receipts: no filter. All of them go while a light is placed. The dev panel (fake trails, frame rate) is folded into a small **dev** chip bottom left, in debug builds only.
+
 ## Moment: set intention
 
 Before the clock runs. Same scene, over the sky.

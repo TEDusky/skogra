@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../scene/light_kinds.dart';
 import 'light_picker.dart';
 import 'trail_layout.dart';
 
@@ -41,6 +42,23 @@ class Demo {
   static String label(Random r, String tag) {
     final l = labels[tag]!;
     return l[r.nextInt(l.length)];
+  }
+
+  /// A short trail with one light of each kind, in the order of the light
+  /// set, a day apart.
+  static Demo eachKind() {
+    final r = Random(3);
+    final out = <TrailEntry>[
+      for (var i = 0; i < lightKinds.length; i++)
+        TrailEntry(
+          id: 'kind-$i',
+          day: i,
+          kindId: lightKinds[i].id,
+          tag: tags[i % tags.length],
+          label: label(r, tags[i % tags.length]),
+        ),
+    ];
+    return Demo._(out, LightPicker(random: Random(4)), lightKinds.length - 1);
   }
 
   static Demo make(int n, {int seed = 7}) {

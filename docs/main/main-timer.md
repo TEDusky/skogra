@@ -56,10 +56,10 @@ Placing is the scene's: once the note step is answered, the session is idle agai
 
 - App open: a vibration, then Confirm. Two long buzzes (450 ms each), as an alarm vibrates: also with touch haptics off. *(prototype)*
 - Back in the app after it ran out meanwhile: Confirm, no vibration.
-- App closed or in the background: a notification at the end time. Tapping it opens the app on Confirm.
-- The notification is scheduled at start and cancelled on stop.
-- Notification permission is asked the first time you tap play, not at first launch.
-- Exact alarms: used if Android allows it. Otherwise inexact, which may be late by a few minutes. *(prototype)*
+- App closed or in the background: a notification at the end time, heads-up, with the same two long buzzes. Title "Time is up", below it the intention, or "Did you finish something?" without one. Tapping it opens the app on Confirm. *(prototype)*
+- The notification is set when the app goes to the background with a session running, and cleared when the app comes back, also one still showing. So a session that ends with the app open buzzes and leaves no notification. Stop happens only in the app, so it never leaves one behind. A phone restarted mid-session sets it again.
+- Notification permission is asked the first time you tap play, not at first launch. Asked once; turned off later, the session still ends in the app, without a notification.
+- Exact alarms, so it is not minutes late: Android 13 and later grant `USE_EXACT_ALARM` with the app (Google Play allows it only for apps whose core is an alarm, timer or calendar: check before release); Android 12 grants `SCHEDULE_EXACT_ALARM` without asking. If neither is had: inexact, which may be late by a few minutes. *(prototype)*
 
 ## Confirm and note
 

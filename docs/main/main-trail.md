@@ -100,7 +100,7 @@ After the note step (saved or skipped):
 
 ## Empty trail
 
-First launch: dark woods, the character at the start of the path, no lights.
+First launch: dark woods, the character at the start of the path, no lights. It stands half a spacing before the spot of the first light, so the first light is a short journey too. *(prototype)*
 
 ## Rendering *(prototype)*
 

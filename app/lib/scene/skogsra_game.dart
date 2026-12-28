@@ -66,6 +66,13 @@ class SkogsraGame extends Game {
 
   final fps = ValueNotifier<double>(0);
 
+  /// For the controls over the scene: where the view is, 0 the timer view to
+  /// 1 the trail view (in steps of .02, so they are not rebuilt every frame).
+  final viewY = ValueNotifier<double>(0);
+
+  /// ...and whether a light is being placed.
+  final placingNow = ValueNotifier<bool>(false);
+
   /// Off only to check surface light on its own.
   bool debugGlow = true;
 
@@ -252,6 +259,39 @@ class SkogsraGame extends Game {
       ..startFollow();
   }
 
+  int indexOf(String id) => _entries.indexWhere((e) => e.id == id);
+
+  /// A receipt was edited: its light stays where it is and looks the same.
+  /// Only whether it matches the tag filter may change.
+  void updateEntry(TrailEntry e) {
+    final i = indexOf(e.id);
+    if (i >= 0) _entries[i] = e;
+  }
+
+  /// A receipt was deleted: its light goes out, the lights after it move
+  /// back, and the view stays at the spot where it was.
+  void removeEntry(String id) {
+    final i = indexOf(id);
+    if (i < 0) return;
+    _placing = null;
+    _entries.removeAt(i);
+    xs = layout.positions(_entries);
+    _levelGround();
+    _wanderer.standAt(_restX(_entries.length));
+    final j = min(i, xs.length - 1);
+    _cam
+      ..stopGlide()
+      ..jumpTo(j == xs.length - 1 ? _homeCamX(j) : xs[j] - w * .5);
+  }
+
+  /// Show on trail: down to the trail view, the camera easing to light [id].
+  void showLight(String id) {
+    final i = indexOf(id);
+    if (i < 0 || _placing != null || running || asking) return;
+    _cam.yTarget = 1;
+    _glideTo(i);
+  }
+
   /// Dev: glide to the light [step] lights from the one nearest the middle
   /// of the screen (-1 the one before, 1 the one after).
   void jumpLight(int step) {
@@ -306,7 +346,10 @@ class SkogsraGame extends Game {
     }
   }
 
-  double _restX(int n) => n == 0 ? w * .3 : _standX(n - 1);
+  /// Where the wanderer waits with [n] lights behind it. With none, half a
+  /// spacing before the first light's spot: the first light is a journey too.
+  double _restX(int n) =>
+      n == 0 ? layout.startX - layout.spacing * .5 : _standX(n - 1);
 
   /// Where the character stands by light [i]: past its board, clear of it.
   double _standX(int i) =>
@@ -429,6 +472,18 @@ class SkogsraGame extends Game {
       (p - clockCenter).distance < clockR * 1.15 * _clockScale;
 
   /// Index of the light at [p], or null. Tap area is at least 48 dp.
+  /// Where on screen light [i] can be tapped (its flame), or null when the
+  /// trail is not in view. The way back from [lightAt], for tests.
+  Offset? lightScreen(int i) {
+    if (camY < .9 || i < 0 || i >= xs.length) return null;
+    final k = lightKindById[_entries[i].kindId]!;
+    final world = Offset(
+      xs[i] - camX,
+      _screenGround(xs[i]) + k.emitterY * _objScale * .6,
+    );
+    return _anchor + (world - _anchor) * _z;
+  }
+
   int? lightAt(Offset p) {
     if (locked || camY < .9) return null;
     p = _toWorld(p);
@@ -463,6 +518,8 @@ class SkogsraGame extends Game {
 
     if (running || asking) _cam.yTarget = 0;
     _cam.updateY(dt);
+    final v = (camY * 50).roundToDouble() / 50;
+    if (v != viewY.value) viewY.value = v;
 
     // The clock rises for a moment and settles back: a soft spring.
     const ask = 9.0;
@@ -478,6 +535,8 @@ class SkogsraGame extends Game {
     } else {
       _cam.updateX(dt);
     }
+
+    placingNow.value = _placing != null;
 
     for (final s in _sparks) {
       s.age += dt;

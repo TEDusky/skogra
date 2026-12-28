@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification's small icon: a flame cut in flat facets, as the scene
+     is drawn. Android shows only its shape, in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,1.5L17.5,10L18,15L15,20.5L12,22L9,20.5L6,15L7,10.5L9.5,13ZM12,13L14,16.5L12,19.5L10,16.5Z" />
+</vector>

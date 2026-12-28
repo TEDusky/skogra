@@ -8,24 +8,24 @@ import '../scene/skogsra_game.dart';
 import '../trail/demo.dart';
 import '../trail/trail_layout.dart';
 
-/// Dev only, until receipts are stored (slice 3): sets how many fake lights
-/// there are, lights one without a session, jumps between lights, filters
-/// by tag, and shows the frame rate.
+/// Dev only: shows fake trails in place of the receipts (never touching
+/// them), lights one more on a fake trail, jumps between lights, filters by
+/// tag, and shows the frame rate.
 class DevPanel extends StatefulWidget {
   const DevPanel({
     super.key,
     required this.game,
-    required this.pick,
-    required this.onTrail,
+    required this.demo,
+    required this.onDemo,
+    required this.onFilter,
   });
 
   final SkogsraGame game;
 
-  /// The kind of the next light, picked as in the app.
-  final String Function() pick;
-
-  /// A new fake trail: its picker picks from now on.
-  final ValueChanged<Demo> onTrail;
+  /// The fake trail shown; null: the receipts.
+  final Demo? demo;
+  final ValueChanged<Demo?> onDemo;
+  final ValueChanged<String?> onFilter;
 
   @override
   State<DevPanel> createState() => _DevPanelState();
@@ -34,11 +34,12 @@ class DevPanel extends StatefulWidget {
 class _DevPanelState extends State<DevPanel> {
   SkogsraGame get game => widget.game;
 
-  /// The kind of the next light (null = picked as in the app).
+  /// The kind of the next fake light (null = picked as in the app).
   String? nextKind;
-  bool open = true;
+  bool open = false;
 
-  void _placeOne() {
+  /// One more light on the fake trail, without a session.
+  void _placeOne(Demo demo) {
     if (game.locked) return;
     final r = Random();
     var day = game.entries.isEmpty ? 0 : game.entries.last.day;
@@ -50,7 +51,7 @@ class _DevPanelState extends State<DevPanel> {
       TrailEntry(
         id: 'n${DateTime.now().microsecondsSinceEpoch}',
         day: day,
-        kindId: nextKind ?? widget.pick(),
+        kindId: nextKind ?? demo.picker.pick().id,
         tag: tag,
         label: Demo.label(r, tag),
       ),
@@ -58,38 +59,14 @@ class _DevPanelState extends State<DevPanel> {
     setState(() {});
   }
 
-  void _setCount(int n) {
-    final demo = Demo.make(n);
-    widget.onTrail(demo);
-    game.setEntries(demo.entries);
-    setState(() {});
-  }
-
-  /// A short trail with one light of each kind, in the order of the light
-  /// set, a day apart.
-  void _showKinds() {
-    final r = Random(3);
-    final out = <TrailEntry>[];
-    for (var i = 0; i < lightKinds.length; i++) {
-      final tag = Demo.tags[i % Demo.tags.length];
-      out.add(
-        TrailEntry(
-          id: 'kind-$i',
-          day: i,
-          kindId: lightKinds[i].id,
-          tag: tag,
-          label: Demo.label(r, tag),
-        ),
-      );
-    }
-    game.setEntries(out);
-    setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!open) return _chip('dev', () => setState(() => open = true));
-    final tags = [null, ...Demo.tags];
+    final demo = widget.demo;
+    final tags = <String?>[
+      null,
+      ...{for (final e in game.entries) ?e.tag},
+    ];
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -97,7 +74,7 @@ class _DevPanelState extends State<DevPanel> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
@@ -117,9 +94,10 @@ class _DevPanelState extends State<DevPanel> {
           Wrap(
             spacing: 4,
             children: [
-              for (final n in const [0, 10, 50, 300])
-                _chip('$n', () => _setCount(n)),
-              _chip('each kind', _showKinds),
+              _chip('mine', () => widget.onDemo(null), on: demo == null),
+              for (final n in const [10, 50, 300])
+                _chip('$n', () => widget.onDemo(Demo.make(n))),
+              _chip('each kind', () => widget.onDemo(Demo.eachKind())),
             ],
           ),
           const SizedBox(height: 4),
@@ -131,33 +109,43 @@ class _DevPanelState extends State<DevPanel> {
               _chip('rare ▶', game.jumpRare),
             ],
           ),
-          const SizedBox(height: 4),
-          _chip('light the next one', _placeOne),
-          const SizedBox(height: 4),
-          _chip('next: ${nextKind ?? 'random'}', () {
-            final ids = [null, for (final k in lightKinds) k.id];
-            final i = ids.indexOf(nextKind);
-            setState(() => nextKind = ids[(i + 1) % ids.length]);
-          }),
-          const SizedBox(height: 4),
-          _chip('filter: ${game.filterTag ?? 'all'}', () {
-            final i = tags.indexOf(game.filterTag);
-            setState(() => game.filterTag = tags[(i + 1) % tags.length]);
-          }),
+          if (demo != null) ...[
+            const SizedBox(height: 4),
+            _chip('light the next one', () => _placeOne(demo)),
+            const SizedBox(height: 4),
+            _chip('next: ${nextKind ?? 'random'}', () {
+              final ids = [null, for (final k in lightKinds) k.id];
+              final i = ids.indexOf(nextKind);
+              setState(() => nextKind = ids[(i + 1) % ids.length]);
+            }),
+          ],
+          if (tags.length > 1) ...[
+            const SizedBox(height: 4),
+            _chip('filter: ${game.filterTag ?? 'all'}', () {
+              final i = tags.indexOf(game.filterTag);
+              widget.onFilter(tags[(i + 1) % tags.length]);
+              setState(() {});
+            }),
+          ],
         ],
       ),
     );
   }
 
-  Widget _chip(String label, VoidCallback onTap) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0x55B4C3CF)),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(label, style: const TextStyle(fontSize: 12, color: Pal.ui)),
-    ),
-  );
+  Widget _chip(String label, VoidCallback onTap, {bool on = false}) =>
+      GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: on ? const Color(0x33B4C3CF) : null,
+            border: Border.all(color: const Color(0x55B4C3CF)),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Pal.ui),
+          ),
+        ),
+      );
 }

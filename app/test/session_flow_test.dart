@@ -8,6 +8,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skogsra/main.dart';
+import 'package:skogsra/platform/session_alarm.dart';
+import 'package:skogsra/receipts/receipt.dart';
+import 'package:skogsra/receipts/receipt_store.dart';
+import 'package:skogsra/receipts/receipts_cubit.dart';
+import 'package:skogsra/scene/scene_touches.dart';
 import 'package:skogsra/session/moments.dart';
 import 'package:skogsra/session/session.dart';
 import 'package:skogsra/session/session_cubit.dart';
@@ -17,17 +22,66 @@ import 'package:skogsra/ui/kit.dart';
 const w = 390.0, h = 844.0, dpr = 2.0;
 final _frame = GlobalKey();
 
-Future<void> _app(WidgetTester tester, SessionCubit session) async {
+Future<void> _app(
+  WidgetTester tester,
+  SessionCubit session, {
+  ReceiptsCubit? receipts,
+  SessionAlarm? alarm,
+}) async {
   tester.view.physicalSize = const Size(w * dpr, h * dpr);
   tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     RepaintBoundary(
       key: _frame,
-      child: SkogsraApp(session: session),
+      child: SkogsraApp(session: session, receipts: receipts, alarm: alarm),
     ),
   );
   await _wait(tester, 1);
+}
+
+/// What is on the trail now.
+List<String> _lights(WidgetTester tester) => [
+  for (final e
+      in tester.widget<SceneTouches>(find.byType(SceneTouches)).game.entries)
+    e.label,
+];
+
+/// The app goes to the background, or comes back, the way Android tells it.
+Future<void> _life(WidgetTester tester, List<AppLifecycleState> steps) async {
+  for (final s in steps) {
+    tester.binding.handleAppLifecycleStateChanged(s);
+    await tester.pump();
+  }
+}
+
+const _away = [
+  AppLifecycleState.inactive,
+  AppLifecycleState.hidden,
+  AppLifecycleState.paused,
+];
+const _back = [
+  AppLifecycleState.hidden,
+  AppLifecycleState.inactive,
+  AppLifecycleState.resumed,
+];
+
+/// Writes down what the app asks of the notifications.
+class _Alarm implements SessionAlarm {
+  final calls = <String>[];
+  DateTime? at;
+
+  @override
+  Future<void> askOnce() async => calls.add('ask');
+
+  @override
+  Future<void> set(DateTime at, {String? intention}) async {
+    this.at = at;
+    calls.add('set ${intention ?? '-'}');
+  }
+
+  @override
+  Future<void> clear() async => calls.add('clear');
 }
 
 /// Lets [seconds] pass in steps the scene can follow.
@@ -71,14 +125,23 @@ void main() {
   });
 
   testWidgets('earned: arm, start, stop, yes, note, light', (tester) async {
+    // First launch: no receipts, dark woods.
     final session = SessionCubit(MemorySessionStore());
-    await _app(tester, session);
+    final store = MemoryReceiptStore();
+    final receipts = ReceiptsCubit(store);
+    final alarm = _Alarm();
+    await _app(tester, session, receipts: receipts, alarm: alarm);
+    expect(_lights(tester), isEmpty);
+    // The app is open: no notification left from before.
+    expect(alarm.calls, ['clear']);
     await _shot(tester, '0-idle');
 
-    // Tap play: the clock rises, the question comes in under it.
+    // Tap play: the clock rises, the question comes in under it. The first
+    // time, the app asks whether it may notify.
     await tester.tapAt(const Offset(w / 2, h * .47));
     await _wait(tester, 1.2);
     expect(session.state.phase, Phase.arming);
+    expect(alarm.calls.last, 'ask');
     expect(find.text('What would you like to get done?'), findsOneWidget);
     await _shot(tester, '1-arming');
 
@@ -128,6 +191,15 @@ void main() {
     expect(session.state.tag, 'flat');
     await _shot(tester, '3-running');
 
+    // Away from the app: its end comes as a notification, set once. Back:
+    // none.
+    alarm.calls.clear();
+    await _life(tester, _away);
+    expect(alarm.calls, ['set Fix the boiler']);
+    expect(alarm.at, session.state.startedAt!.add(const Duration(minutes: 35)));
+    await _life(tester, _back);
+    expect(alarm.calls, ['set Fix the boiler', 'clear']);
+
     // Held to stop (the hold itself is timed by the wall clock).
     session.stop();
     await _wait(tester, 1.2);
@@ -145,9 +217,86 @@ void main() {
     await _wait(tester, 2.5);
     expect(session.state.phase, Phase.idle);
     expect(session.state.minutes, 35, reason: 'the length sticks');
+    // Kept as a receipt, its light on the trail.
+    final r = receipts.state.all.single;
+    expect(r.label, 'Fix the boiler');
+    expect(r.tag, 'flat');
+    expect(r.note, 'The valve was stuck.');
+    expect(r.lengthMin, 35);
+    expect(_lights(tester), ['Fix the boiler']);
     await _shot(tester, '6-placing');
     await _wait(tester, 8);
     await _shot(tester, '7-lit');
+    expect(tester.takeException(), isNull);
+
+    // Idle in the background: nothing to notify.
+    alarm.calls.clear();
+    await _life(tester, _away);
+    expect(alarm.calls, isEmpty);
+    await _life(tester, _back);
+
+    // Opened again: the same trail, from what was saved.
+    await receipts.saved;
+    expect(store.ledger.receipts.single.id, r.id);
+    await tester.pumpWidget(const SizedBox());
+    await _app(
+      tester,
+      SessionCubit(MemorySessionStore()),
+      receipts: await tester.runAsync(() => ReceiptsCubit.open(store)),
+    );
+    expect(_lights(tester), ['Fix the boiler']);
+  });
+
+  testWidgets('the trail is the receipts; fake trails leave them be', (
+    tester,
+  ) async {
+    final store = MemoryReceiptStore(
+      Ledger(
+        receipts: [
+          for (final (i, day) in const [(0, 1), (1, 1), (2, 4)])
+            Receipt(
+              id: 'r$i',
+              finishedAt: DateTime(2026, 12, day, 9 + i),
+              label: 'Thing $i',
+              tag: 'work',
+              lengthMin: 25,
+              lightKind: 'cairn',
+            ),
+        ],
+      ),
+    );
+    final receipts = ReceiptsCubit(store, store.ledger);
+    final session = SessionCubit(MemorySessionStore());
+    await _app(tester, session, receipts: receipts);
+    expect(_lights(tester), ['Thing 0', 'Thing 1', 'Thing 2']);
+    final game = tester.widget<SceneTouches>(find.byType(SceneTouches)).game;
+    expect(game.entries.last.day - game.entries.first.day, 3);
+
+    // A fake trail from the dev panel: shown, not kept.
+    await tester.tap(find.text('dev'));
+    await tester.pump();
+    await tester.tap(find.text('50'));
+    await tester.pump();
+    expect(_lights(tester), hasLength(50));
+    await tester.tap(find.text('light the next one'));
+    await _wait(tester, .2);
+    expect(_lights(tester), hasLength(51));
+    expect(store.saves, 0);
+    expect(receipts.state.all, hasLength(3));
+
+    // A session is about the user's own trail. (Once lit, the view is down
+    // on the trail: pulled back up to the clock.)
+    for (var t = 0; t < 40 && game.locked; t++) {
+      await _wait(tester, .5);
+    }
+    expect(game.locked, isFalse);
+    await tester.dragFrom(const Offset(w / 2, 300), const Offset(0, 500));
+    await _wait(tester, 2);
+    expect(game.camY, lessThan(.3));
+    await tester.tapAt(const Offset(w / 2, h * .47));
+    await _wait(tester, 1.2);
+    expect(session.state.phase, Phase.arming);
+    expect(_lights(tester), ['Thing 0', 'Thing 1', 'Thing 2']);
     expect(tester.takeException(), isNull);
   });
 

@@ -55,3 +55,8 @@ class TrailLayout {
     return ((h / 0xFFFFFFFF) * 2 - 1) * jitter * spacing;
   }
 }
+
+/// Whether a light with [tag] matches the tag [filter] (null: all do).
+/// Tags are the same whatever their case, as everywhere in the app.
+bool tagMatches(String? tag, String? filter) =>
+    filter == null || tag?.toLowerCase() == filter.toLowerCase();

@@ -157,7 +157,7 @@ extension _WoodsRender on SkogsraGame {
           reach: base * k.reach * ease * (1 + fl),
           strength: ease * flare * (1 + fl * 2),
           reveal: reveal,
-          dim: filterTag != null && _entries[i].tag != filterTag,
+          dim: !tagMatches(_entries[i].tag, filterTag),
         ),
       );
     }

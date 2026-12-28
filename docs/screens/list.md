@@ -22,3 +22,12 @@ Tags come from receipts, so a filter never shows an empty list. The filter stays
 | Day header       | Receipts are a log of days.                                                 | Display only. Date of the receipts below it.                | —                     |
 | Receipt row      | One finished thing. Label and tag; a mark if there is a note.               | Opens that receipt.                                         | Detail.               |
 | Empty state      | First launch, nothing finished yet.                                         | Display only. “Nothing finished yet. The woods are dark.”   | —                     |
+
+## How it looks *(prototype)*
+
+A side page: the night comes down over the scene as it fades in, and lifts again on the way back. While it is open the woods behind it rest.
+
+- Top: back (a chevron, left) and how many lights are shown, in small capitals ("6 LIGHTS").
+- The tag filter under it: **All** and every tag on the receipts, in a row that scrolls sideways. A tag is the same whatever its case.
+- Day headings in small capitals: **Today**, **Yesterday**, otherwise the weekday and date ("Monday 21 December"), with the year when it is not this one.
+- A row: a small warm dot (its light), the label (up to three lines), the tag in small capitals under it, and three short lines on the right if it has a note.
