@@ -16,6 +16,8 @@ extension _WoodsRender on SkogsraGame {
     c.scale(_z);
     c.translate(-a.dx, -a.dy);
 
+    _moon(c);
+
     // Unlit woods: each layer mixed from the horizon colour towards deep.
     for (var i = 0; i < woodsLayers.length; i++) {
       final l = woodsLayers[i];
@@ -248,6 +250,10 @@ extension _WoodsRender on SkogsraGame {
     final lit = Paint()..color = mixColor(tone(l.depth - .06), Pal.moon, .16);
     final snow = Paint()..color = mixColor(tone(-.02), Pal.moon, .18);
     final snowLit = Paint()..color = mixColor(tone(-.1), Pal.moon, .42);
+    // Walls turned to the moon catch a little more of it than rock does,
+    // so a building on a lit slope keeps its edge.
+    final siteLit = Paint()
+      ..color = mixColor(tone(l.depth - .14), Pal.moon, .24);
     final shift = camX * l.px;
     final v = _view;
     c.save();
@@ -257,8 +263,36 @@ extension _WoodsRender on SkogsraGame {
       c.drawPath(m.lit, lit);
       c.drawPath(m.snow, snow);
       c.drawPath(m.snowLit, snowLit);
+      final site = m.site;
+      if (site != null) {
+        c
+          ..drawPath(site.ground, body)
+          ..drawPath(site.groundLit, lit)
+          ..drawPath(site.body, body)
+          ..drawPath(site.lit, siteLit);
+        _windows(c, site.windows);
+      }
     }
     c.restore();
+  }
+
+  /// Windows far off: a small warm light each, breathing a little, with a
+  /// faint glow. Someone lives there.
+  void _windows(Canvas c, List<Rect> windows) {
+    for (final r in windows) {
+      final k = .78 + .14 * sin(t * .9 + r.left * .37);
+      c.drawCircle(
+        r.center,
+        r.longestSide * 3.2,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = Gradient.radial(r.center, r.longestSide * 3.2, [
+            Pal.window.withValues(alpha: .2 * k),
+            const Color(0x00000000),
+          ]),
+      );
+      c.drawRect(r, Paint()..color = Pal.window.withValues(alpha: k));
+    }
   }
 
   /// A soft band of haze at the foot of a far layer, so the layers separate.

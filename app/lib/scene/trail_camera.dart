@@ -152,6 +152,9 @@ class TrailCamera {
   /// Ease on to [target] from the way it is moving now.
   void settleTo(double target) => _xTarget = target;
 
+  /// Where it is gliding to, or where it is.
+  double get xGoal => _xTarget ?? x;
+
   /// Forget where it was gliding to.
   void stopGlide() => _xTarget = null;
 

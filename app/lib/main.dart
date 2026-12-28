@@ -13,6 +13,7 @@ import 'receipts/receipts_cubit.dart';
 import 'screens/about_screen.dart';
 import 'screens/detail_screen.dart';
 import 'screens/list_screen.dart';
+import 'scene/night_choice.dart';
 import 'scene/palette.dart';
 import 'scene/scene_touches.dart';
 import 'scene/skogsra_game.dart';
@@ -33,26 +34,37 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Everything as it was left: the session where it was, the receipts and
   // their lights.
-  final (sessions, receipts, alarm) = await (
+  final (sessions, receipts, alarm, nights) = await (
     PrefsSessionStore.open(),
     FileReceiptStore.open().then(ReceiptsCubit.open),
     LocalSessionAlarm.open(),
+    NightChoice.open(),
   ).wait;
+  // This opening's night, from the first frame.
+  Pal.night = nights.tonight;
   runApp(
     SkogsraApp(
       session: SessionCubit(sessions),
       receipts: receipts,
       alarm: alarm,
+      nights: nights,
     ),
   );
 }
 
 class SkogsraApp extends StatelessWidget {
-  const SkogsraApp({super.key, this.session, this.receipts, this.alarm});
+  const SkogsraApp({
+    super.key,
+    this.session,
+    this.receipts,
+    this.alarm,
+    this.nights,
+  });
 
   final SessionCubit? session;
   final ReceiptsCubit? receipts;
   final SessionAlarm? alarm;
+  final NightChoice? nights;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +81,12 @@ class SkogsraApp extends StatelessWidget {
           selectionHandleColor: Pal.ui,
         ),
       ),
-      home: MainScreen(session: session, receipts: receipts, alarm: alarm),
+      home: MainScreen(
+        session: session,
+        receipts: receipts,
+        alarm: alarm,
+        nights: nights,
+      ),
     );
   }
 }
@@ -77,7 +94,13 @@ class SkogsraApp extends StatelessWidget {
 /// Main: the scene with a light for every receipt, the session loop over
 /// it, and (for now) a dev panel.
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key, this.session, this.receipts, this.alarm});
+  const MainScreen({
+    super.key,
+    this.session,
+    this.receipts,
+    this.alarm,
+    this.nights,
+  });
 
   /// The session loop; without one, a session kept only while it runs.
   final SessionCubit? session;
@@ -88,6 +111,10 @@ class MainScreen extends StatefulWidget {
   /// The end of a session while the app is away; without it, none.
   final SessionAlarm? alarm;
 
+  /// Which night it is; without it, the first one, changed only by a tap
+  /// on the moon and kept while it is open.
+  final NightChoice? nights;
+
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
@@ -96,6 +123,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   late final SessionCubit session;
   late final ReceiptsCubit receipts;
   late final SessionAlarm alarm;
+  late final NightChoice nights;
   late final SkogsraGame game;
   StreamSubscription<Session>? _changes;
   StreamSubscription<ReceiptsState>? _receiptChanges;
@@ -116,7 +144,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     session = widget.session ?? SessionCubit(MemorySessionStore());
     receipts = widget.receipts ?? ReceiptsCubit(MemoryReceiptStore());
     alarm = widget.alarm ?? const NoAlarm();
-    game = SkogsraGame(entries: _mine())..filterTag = receipts.state.filterTag;
+    nights = widget.nights ?? NightChoice.memory();
+    game = SkogsraGame(entries: _mine())
+      ..filterTag = receipts.state.filterTag
+      ..showNight(nights.tonight, now: true);
     // The app is open: no notification to come, nor one left showing.
     alarm.clear();
     WidgetsBinding.instance.addObserver(this);
@@ -141,6 +172,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   List<TrailEntry> _mine() => [for (final r in receipts.state.all) r.entry];
 
+  /// The moon was tapped: the next night.
+  void _nextNight() {
+    game.showNight(nights.next());
+    setState(() {});
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
@@ -150,8 +187,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         // buzz for that: it ended while no one was looking.
         _away(false);
         _tick(buzz: false);
+        // Back after a while, as if opened again: a new night comes over.
+        game.showNight(nights.back());
       case AppLifecycleState.hidden || AppLifecycleState.paused:
         _away(true);
+        nights.left();
       case AppLifecycleState.inactive || AppLifecycleState.detached:
         break;
     }
@@ -337,6 +377,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final idle = session.state.phase == Phase.idle;
+    game.bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     return BlocProvider.value(
       value: session,
       child: Scaffold(
@@ -350,6 +391,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 onStart: _arm,
                 onStop: _stop,
                 onLight: _openLight,
+                onMoon: _nextNight,
               ),
             ),
             Positioned.fill(
@@ -370,8 +412,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 onEarned: _earned,
               ),
             ),
-            // Dev only: fake trails and the frame rate, folded away.
-            if (idle && kDebugMode && !_covered)
+            // Dev only (debug and profile builds, never release): fake trails
+            // and the frame rate, folded away.
+            if (idle && !kReleaseMode && !_covered)
               SafeArea(
                 child: Align(
                   alignment: Alignment.bottomLeft,
@@ -382,6 +425,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       demo: _demo,
                       onDemo: _showDemo,
                       onFilter: _filter,
+                      onNight: _nextNight,
                     ),
                   ),
                 ),

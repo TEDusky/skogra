@@ -85,7 +85,19 @@ class SkogsraGame extends Game {
   List<double> xs = [];
 
   // ---- camera ----
-  late final _cam = TrailCamera(() => (_camXMin, _camXMax));
+  late final _cam = TrailCamera(
+    () => _roam ? (-1e9, 1e9) : (_camXMin, _camXMax),
+  );
+  bool _roam = false;
+
+  /// Dev: the camera free along the woods, past both ends of the trail.
+  /// Turned off, it glides back to the nearest end.
+  bool get roam => _roam;
+  set roam(bool on) {
+    if (_roam == on) return;
+    _roam = on;
+    if (!on) _cam.glideTo(camX);
+  }
 
   /// 0 = timer view, 1 = trail view.
   double get camY => _cam.y;
@@ -121,6 +133,48 @@ class SkogsraGame extends Game {
 
   /// Pinch: multiply the zoom by [k]. Only on the trail.
   void zoomBy(double k) => _cam.zoomBy(k);
+
+  /// How much of the bottom of the screen the system keeps (the navigation
+  /// bar), in dp: the arrow down stays above it.
+  double bottomInset = 0;
+
+  // ---- the night ----
+  Night _nightFrom = Pal.night, _nightTo = Pal.night;
+  double _nightT = 1;
+
+  /// The night it is, or is turning into.
+  Night get night => _nightTo;
+
+  /// Turn to night [n]: over a second and a half, the sky, the woods and
+  /// the moon going over together; or at once.
+  void showNight(Night n, {bool now = false}) {
+    if (now) {
+      _nightFrom = _nightTo = Pal.night = n;
+      _nightT = 1;
+      return;
+    }
+    if (n.id == _nightTo.id) return;
+    _nightFrom = Pal.night;
+    _nightTo = n;
+    _nightT = 0;
+  }
+
+  void _nightStep(double dt) {
+    if (_nightT >= 1) return;
+    _nightT = min(1, _nightT + dt / 1.5);
+    final e = _nightT * _nightT * (3 - 2 * _nightT);
+    Pal.night = Night.lerp(_nightFrom, _nightTo, e);
+  }
+
+  /// Whether [p] on screen is on the moon, with the trail in view.
+  bool hitsMoon(Offset p) {
+    if (camY < .9) return false;
+    final (m, r) = _moonPlace();
+    return (_toWorld(p) - m).distance < max(r * 1.4, 28.0);
+  }
+
+  /// Where the moon is on screen. The way back from [hitsMoon], for tests.
+  Offset moonScreen() => _anchor + (_moonPlace().$1 - _anchor) * _z;
 
   // ---- animation ----
   double t = 0, runT = 0;
@@ -319,6 +373,29 @@ class SkogsraGame extends Game {
     );
   }
 
+  /// Dev: roam to the next thing built on a hill past the middle of the
+  /// screen ([dir] 1), or the one before it (-1), and put it in the middle.
+  void jumpLandmark(int dir) {
+    if (_placing != null) return;
+    final near = woodsLayers.firstWhere((l) => l.landmarks > 0);
+    // Layer x = screen x + camera x × parallax. From where a glide is
+    // going, so pressing again goes on to the one after.
+    final mid = w * .5 + _cam.xGoal * near.px;
+    final chunk = w * 2;
+    for (var n = 0; n < 200; n++) {
+      final a = dir > 0 ? mid + n * chunk : mid - (n + 1) * chunk;
+      final found = [
+        for (final m in geo.mountains(near, a, a + chunk))
+          if (m.site case final s?) s.body.getBounds().center.dx,
+      ].where((x) => dir > 0 ? x > mid + 1 : x < mid - 1).toList()..sort();
+      if (found.isEmpty) continue;
+      roam = true;
+      final x = dir > 0 ? found.first : found.last;
+      _cam.glideTo((x - w * .5) / near.px);
+      return;
+    }
+  }
+
   void _glideTo(int i) => _cam.glideTo(xs[i] - w * .5);
 
   /// Lays the trail out anew: the wanderer by the last light, the camera on
@@ -514,6 +591,7 @@ class SkogsraGame extends Game {
     }
 
     runT += ((running ? 1 : 0) - runT) * min(1, dt * 1.4);
+    _nightStep(dt);
     _wanderer.update(dt, idle: _placing == null && _entries.isNotEmpty);
 
     if (running || asking) _cam.yTarget = 0;

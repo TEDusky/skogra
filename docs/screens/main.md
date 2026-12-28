@@ -49,6 +49,7 @@ First launch: sky, clock, dark empty woods below.
 | Light (on the trail)              | One receipt, lit. Tapping it reads what got finished there.                                            | Opens that receipt. Idle only. Dimmed lights (filtered out) open too.                                                              | Detail.        |
 | Tag filter (trail view)           | See one project's lights. Shared with List.                                                            | Pick a tag, or **All**. Non-matching lights dim; they do not disappear. Idle only, trail view only.                                 | Stays on Main. |
 | Scroll arrow                      | Shows that the other half of the scene is there. Idle only.                                            | Timer view: points down. Trail view: points up. Not shown while a session runs. Does not start a session.                          | Stays on Main. |
+| Moon (trail view)                 | This opening's night, picked at random (not the last one).                                            | Next night (sky, woods and moon go over together). Idle only.                                                                       | Stays on Main. |
 
 Placing a new light clears the tag filter, so the new light is never shown dimmed.
 
@@ -56,7 +57,7 @@ Arriving from Detail (**Show on trail**): Main, trail view, camera eases to that
 
 Running, the only control is stop (press and hold, so a stray tap cannot end a session). About is a ? on the timer view (a side of that screen, not on the clock), idle only. The list icon is top right of the trail view; you cannot pan there while the timer is active.
 
-How the controls look *(prototype)*: round and thin like the clock, in the top corners, and only once the view has arrived (they fade in at the timer view or the trail view, and out on the way between). **?** top right of the timer view. On the trail view, the list icon top right and the tag filter top left: one chip with the filter as it is (**All**, or the tag), which opens into a row of **All** and the tags on the receipts; picking one closes it. No tags on the receipts: no filter. All of them go while a light is placed. The dev panel (fake trails, frame rate) is folded into a small **dev** chip bottom left, in debug builds only.
+How the controls look *(prototype)*: round and thin like the clock, in the top corners, and only once the view has arrived (they fade in at the timer view or the trail view, and out on the way between). **?** top right of the timer view. On the trail view, the list icon top right and the tag filter top left: one chip with the filter as it is (**All**, or the tag), which opens into a row of **All** and the tags on the receipts; picking one closes it. No tags on the receipts: no filter. All of them go while a light is placed. The dev panel (fake trails, frame rate, roaming the woods to each thing built on a hill) is folded into a small **dev** chip bottom left, in debug and profile builds, never in release.
 
 ## Moment: set intention
 

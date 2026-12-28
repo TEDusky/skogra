@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'landmark_art.dart';
+
 /// What grows on a layer.
 enum Growth {
   /// Big mountains, each its own shape with a face in the moonlight and
@@ -39,12 +41,16 @@ class Mountain {
     required this.lit,
     required this.snow,
     required this.snowLit,
+    this.site,
   });
 
   /// Left and right foot.
   final double x0, x1;
   final double height;
   final Path body, lit, snow, snowLit;
+
+  /// Now and then, something built on it: a castle, a chapel, a homestead.
+  final Landmark? site;
 }
 
 /// One silhouette layer of the woods.
@@ -68,6 +74,7 @@ class WoodsLayer {
     this.crown = .93,
     this.clearings = 0,
     this.uniform = false,
+    this.landmarks = 0,
   });
 
   final String name;
@@ -113,6 +120,9 @@ class WoodsLayer {
   /// the rows close up, where differences read as faults.
   final bool uniform;
 
+  /// For mountains: how often one has something built on it (0 = never).
+  final double landmarks;
+
   bool get lit => albedo != const Color(0xFF000000);
 }
 
@@ -144,6 +154,7 @@ const woodsLayers = <WoodsLayer>[
     amp: 0,
     growth: Growth.massif,
     gap: [170, 260],
+    landmarks: .2,
     height: [.12, .2],
     mist: true,
   ),
@@ -374,6 +385,11 @@ class WoodsGeometry {
     var mh = h * (l.height[0] + r.nextDouble() * (l.height[1] - l.height[0]));
     // Now and then one towers over the rest.
     if (r.nextDouble() > .75) mh *= 1.3;
+    // Now and then, something built on it. Its own dice: the mountain is
+    // as it would be without, only never so low that the forest in front
+    // hides what is on top.
+    final kind = _landmark(l, li, k);
+    if (kind != null) mh = max(mh, h * .24);
     final base = h * l.base;
     final top = Offset(x, base - mh);
 
@@ -394,6 +410,24 @@ class WoodsGeometry {
     }
 
     final right = side(1), left = side(-1);
+
+    // Something built on it: a castle, a ruin or a chapel on its rock on
+    // the peak; a homestead on the hilltop, cut flat for it.
+    final unit = h * .032;
+    Offset? foot;
+    if (kind == LandmarkKind.homestead) {
+      final half = unit * LandmarkArt.terrace / 2;
+      for (final (pts, s) in [(right, 1.0), (left, -1.0)]) {
+        for (var i = 1; i < pts.length; i++) {
+          pts[i] = pts[i].translate(s * half, 0);
+        }
+        pts.insert(1, top.translate(s * half, .5));
+      }
+      foot = top;
+    } else if (kind != null) {
+      foot = top.translate(0, unit * .35);
+    }
+
     // Where a side passes height [y] (the sides only go down).
     double xAt(List<Offset> pts, double y) {
       for (var i = 1; i < pts.length; i++) {
@@ -502,7 +536,36 @@ class WoodsGeometry {
       lit: lit,
       snow: snow,
       snowLit: snowLit,
+      site: kind == null
+          ? null
+          : LandmarkArt.build(
+              kind,
+              foot!,
+              unit,
+              Random(seed * 13 + li * 389 + k * 7907),
+              hill: body,
+              moonSide: lit,
+            ),
     );
+  }
+
+  /// Whether mountain [k] of [l] has something built on it, and what. Never
+  /// two side by side. The first hill past the start always has a castle,
+  /// so the first look at the woods already has something in it; the rest
+  /// come by chance, a dozen lights or so apart.
+  LandmarkKind? _landmark(WoodsLayer l, int li, int k) {
+    if (l.landmarks == 0) return null;
+    if (k == 1) return LandmarkKind.castle;
+    bool has(int k) => k == 1 || _hash(li, k, 4471) < l.landmarks;
+    if (k == 2 || !has(k) || has(k - 1)) return null;
+    final roll = _hash(li, k, 9311);
+    return roll < .32
+        ? LandmarkKind.ruin
+        : roll < .56
+        ? LandmarkKind.castle
+        : roll < .78
+        ? LandmarkKind.chapel
+        : LandmarkKind.homestead;
   }
 
   Path chunk(WoodsLayer l, int c) {

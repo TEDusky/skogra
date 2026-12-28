@@ -70,6 +70,67 @@ extension _SkyRender on SkogsraGame {
     }
   }
 
+  /// Where the moon is (in the zoomed woods) and its radius. Each night has
+  /// its own place for it, always on the right, over the mountains.
+  (Offset, double) _moonPlace() {
+    final n = Pal.night;
+    final r = w * n.moonR;
+    // Rises on the way down: from just under the bottom of the timer view,
+    // wherever it hangs over the trail.
+    final rest = h * n.moonAt.dy, under = h + r * 1.3;
+    return (Offset(w * n.moonAt.dx, under + (rest - under) * camY), r);
+  }
+
+  /// The moon, over the far mountains on the right, where their lit faces
+  /// look: flat, with a few darker seas, and a cold glow. The furthest
+  /// thing there is: it does not move sideways, and up and down less than
+  /// the mountains. Drawn with the woods (zoomed with them), behind the
+  /// mountains, which may cover it.
+  void _moon(Canvas c) {
+    final (m, r) = _moonPlace();
+    if (m.dy - r * 9 > _view.bottom) return;
+    c.drawCircle(
+      m,
+      r * 9,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = Gradient.radial(
+          m,
+          r * 9,
+          [
+            Pal.moon.withValues(alpha: .13),
+            Pal.moon.withValues(alpha: .04),
+            const Color(0x00000000),
+          ],
+          [0, .3, 1],
+        ),
+    );
+    c.drawCircle(
+      m,
+      r * 2,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = Gradient.radial(m, r * 2, [
+          Pal.moonDisc.withValues(alpha: .22),
+          const Color(0x00000000),
+        ]),
+    );
+    final disc = Path()..addOval(Rect.fromCircle(center: m, radius: r));
+    c.drawPath(disc, Paint()..color = Pal.moonDisc);
+    c.save();
+    c.clipPath(disc);
+    final sea = Paint()..color = Pal.moonSea;
+    for (final s in _moonSeas) {
+      c.drawPath(
+        Path()..addPolygon([
+          for (final (x, y) in s) m + Offset(x * r, y * r),
+        ], true),
+        sea,
+      );
+    }
+    c.restore();
+  }
+
   void _clock(Canvas c) {
     final cc = clockCenter, r = clockR;
     if (cc.dy < -r * 2) return;
@@ -364,7 +425,7 @@ extension _SkyRender on SkogsraGame {
     final down = (1 - camY).clamp(0.0, 1.0) * a;
     if (down > .02) {
       p.color = Pal.uiDim.withValues(alpha: down * .8);
-      final y = h - 34 * u + bob;
+      final y = h - bottomInset - 34 * u + bob;
       c.drawPath(
         Path()
           ..moveTo(w / 2 - 8 * u, y - 4 * u)
@@ -406,3 +467,24 @@ class _Cloud {
   });
   final double x, y, py, w, h, drift, alpha, hump;
 }
+
+/// The moon's seas, on a disc of radius 1: a few flat facets, as the
+/// mountains are cut.
+const _moonSeas = <List<(double, double)>>[
+  // A wide one running off the left edge, so they read as the face of the
+  // moon and not as stones laid on it.
+  [
+    (-1.1, -.34),
+    (-.74, -.66),
+    (-.36, -.72),
+    (-.04, -.54),
+    (.06, -.26),
+    (-.14, -.02),
+    (-.2, .28),
+    (-.5, .5),
+    (-.82, .42),
+    (-1.1, .16),
+  ],
+  [(.2, -.38), (.5, -.44), (.72, -.18), (.64, .12), (.38, .22), (.16, .02)],
+  [(-.02, .44), (.28, .38), (.38, .6), (.14, .76), (-.06, .64)],
+];

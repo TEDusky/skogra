@@ -19,6 +19,7 @@ class SceneTouches extends StatefulWidget {
     required this.onStart,
     required this.onStop,
     required this.onLight,
+    this.onMoon,
   });
 
   final SkogsraGame game;
@@ -31,6 +32,9 @@ class SceneTouches extends StatefulWidget {
 
   /// The light with this index was tapped.
   final ValueChanged<int> onLight;
+
+  /// The moon was tapped, on the trail with nothing going on.
+  final VoidCallback? onMoon;
 
   @override
   State<SceneTouches> createState() => _SceneTouchesState();
@@ -163,7 +167,12 @@ class _SceneTouchesState extends State<SceneTouches> {
       return;
     }
     final i = game.lightAt(p);
-    if (i != null) widget.onLight(i);
+    if (i != null) {
+      widget.onLight(i);
+    } else if (!game.locked && game.hitsMoon(p)) {
+      HapticFeedback.selectionClick();
+      widget.onMoon?.call();
+    }
   }
 
   @override

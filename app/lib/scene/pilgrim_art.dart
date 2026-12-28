@@ -538,17 +538,17 @@ class PilgrimArt {
   // ------------------------------------------------------------ ice lantern
 
   /// Ice: grey-blue where the moon finds it, its edges a little brighter.
-  static final _iceBody = mixColor(
+  static Color get _iceBody => mixColor(
     mixColor(Pal.objectInk, Pal.moon, .34),
     const Color(0xFF3C64B4),
     .6,
   );
-  static final _iceEdge = mixColor(
+  static Color get _iceEdge => mixColor(
     mixColor(Pal.objectInk, Pal.moon, .75),
     const Color(0xFF8CB4FF),
     .45,
   );
-  static final _snow = mixColor(Pal.objectInk, Pal.moon, .36);
+  static Color get _snow => mixColor(Pal.objectInk, Pal.moon, .36);
 
   /// Two ice lanterns, the way they make them up north: a bucket of water
   /// left out to freeze, the middle poured out, a candle set inside. Round

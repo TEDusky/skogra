@@ -46,7 +46,7 @@ class Kit {
   );
 
   /// Ink on a white control: the darkest of the sky.
-  static final ink = Pal.skyIdle[0];
+  static Color get ink => Pal.skyIdle[0];
 }
 
 /// Presses in a little under the finger.

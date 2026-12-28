@@ -21,7 +21,7 @@ Android first. iOS later, so nothing Android-only in app logic; platform bits (n
 - **Storage: one JSON file**, `receipts.json` in the app's documents folder (`path_provider`): the receipts and the rare-light rule's state, saved together. Hundreds of receipts is still a small file. No database.
   - Written whole to a side file, then renamed over the old one: a write cut short (app killed, battery gone) leaves the old file as it was.
   - A file that cannot be read is set aside as `receipts.unreadable-<time>.json`, never written over, and the trail starts empty. One broken receipt in a good file is left out, not the file.
-- **Small settings in `shared_preferences`:** session length, prefill (intention + tag), the current session (phase, start time, length, intention, tag, earned label), the tags used lately (eight, the last first), whether notification permission was asked.
+- **Small settings in `shared_preferences`:** session length, prefill (intention + tag), the current session (phase, start time, length, intention, tag, earned label), the tags used lately (eight, the last first), whether notification permission was asked, the night last shown (so the next opening picks another).
 - **Notifications: `flutter_local_notifications`** (with `timezone`, which it needs). One scheduled notification for the end of a session. Behind one small service, `lib/platform/session_alarm.dart`; elsewhere it does nothing.
 
 ## Receipt
@@ -55,7 +55,7 @@ The file:
 
 Budget: about **100 EUR**, for when code is not enough.
 
-- **In code (free):** sky, clock, mountains (moonlit faces, snow), spruces, fog, stones and stumps, the light objects, the board, the wanderer and its walk, glows, rim light. Asset packs were tried (trees, lights, props) and none matched the silhouette style.
+- **In code (free):** sky, clock, moon, mountains (moonlit faces, snow) and what stands on them (castle, ruin, chapel, homestead), spruces, fog, stones and stumps, the light objects, the board, the wanderer and its walk, glows, rim light. Asset packs were tried (trees, lights, props) and none matched the silhouette style.
 - **Spruces:** drawn in code in the same language as the mountains: straight edges, a sharp tip, tiers cut as a drooping sawtooth. Realistic CC0 silhouettes (OpenClipart, freesvg.org #2399 and #7132) were tried and read as trees, but clashed with the geometric mountains; removed (the last commit that has them is 06d26c2).
 - **Bought or commissioned:** only if code is not enough. Every pack must allow commercial use; bought files are never committed (art/assets/ is ignored).
 

@@ -42,5 +42,5 @@ Later
 [ ] Use it for 2 weeks
 [ ] Finalize about screen text
 [ ] Export / import before release
-[ ] add light soruce about mountains (moon)
-[ ] multiple palettes and moon position (still in night)
+[x] add light soruce about mountains (moon)
+[x] multiple palettes and moon position (still in night)

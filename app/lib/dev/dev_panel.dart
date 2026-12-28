@@ -18,6 +18,7 @@ class DevPanel extends StatefulWidget {
     required this.demo,
     required this.onDemo,
     required this.onFilter,
+    this.onNight,
   });
 
   final SkogsraGame game;
@@ -26,6 +27,9 @@ class DevPanel extends StatefulWidget {
   final Demo? demo;
   final ValueChanged<Demo?> onDemo;
   final ValueChanged<String?> onFilter;
+
+  /// On to the next night (as a tap on the moon).
+  final VoidCallback? onNight;
 
   @override
   State<DevPanel> createState() => _DevPanelState();
@@ -109,6 +113,23 @@ class _DevPanelState extends State<DevPanel> {
               _chip('rare ▶', game.jumpRare),
             ],
           ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 4,
+            children: [
+              _chip(
+                'roam',
+                () => setState(() => game.roam = !game.roam),
+                on: game.roam,
+              ),
+              _chip('◀ hill', () => setState(() => game.jumpLandmark(-1))),
+              _chip('hill ▶', () => setState(() => game.jumpLandmark(1))),
+            ],
+          ),
+          if (widget.onNight case final onNight?) ...[
+            const SizedBox(height: 4),
+            _chip('night: ${game.night.name} ▶', onNight),
+          ],
           if (demo != null) ...[
             const SizedBox(height: 4),
             _chip('light the next one', () => _placeOne(demo)),
