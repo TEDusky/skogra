@@ -6,19 +6,26 @@ import '../scene/light_kinds.dart';
 import '../scene/palette.dart';
 import '../scene/skogsra_game.dart';
 import '../trail/demo.dart';
-import '../trail/light_picker.dart';
 import '../trail/trail_layout.dart';
 
-/// Dev only: drives the trail until the real session loop does (slice 2).
-/// Sets how many lights there are, lights the next one, jumps between
-/// lights, filters by tag, and shows the frame rate.
+/// Dev only, until receipts are stored (slice 3): sets how many fake lights
+/// there are, lights one without a session, jumps between lights, filters
+/// by tag, and shows the frame rate.
 class DevPanel extends StatefulWidget {
-  const DevPanel({super.key, required this.game, required this.demo});
+  const DevPanel({
+    super.key,
+    required this.game,
+    required this.pick,
+    required this.onTrail,
+  });
 
   final SkogsraGame game;
 
-  /// The fake trail the scene started with.
-  final Demo demo;
+  /// The kind of the next light, picked as in the app.
+  final String Function() pick;
+
+  /// A new fake trail: its picker picks from now on.
+  final ValueChanged<Demo> onTrail;
 
   @override
   State<DevPanel> createState() => _DevPanelState();
@@ -27,16 +34,14 @@ class DevPanel extends StatefulWidget {
 class _DevPanelState extends State<DevPanel> {
   SkogsraGame get game => widget.game;
 
-  late LightPicker picker = widget.demo.picker;
-  late int day = widget.demo.lastDay;
-
   /// The kind of the next light (null = picked as in the app).
   String? nextKind;
   bool open = true;
 
   void _placeOne() {
-    if (game.running) return;
+    if (game.locked) return;
     final r = Random();
+    var day = game.entries.isEmpty ? 0 : game.entries.last.day;
     if (r.nextDouble() < .4) {
       day += 1 + (r.nextDouble() < .2 ? r.nextInt(6) : 0);
     }
@@ -45,7 +50,7 @@ class _DevPanelState extends State<DevPanel> {
       TrailEntry(
         id: 'n${DateTime.now().microsecondsSinceEpoch}',
         day: day,
-        kindId: nextKind ?? picker.pick().id,
+        kindId: nextKind ?? widget.pick(),
         tag: tag,
         label: Demo.label(r, tag),
       ),
@@ -55,8 +60,7 @@ class _DevPanelState extends State<DevPanel> {
 
   void _setCount(int n) {
     final demo = Demo.make(n);
-    picker = demo.picker;
-    day = demo.lastDay;
+    widget.onTrail(demo);
     game.setEntries(demo.entries);
     setState(() {});
   }
@@ -78,7 +82,6 @@ class _DevPanelState extends State<DevPanel> {
         ),
       );
     }
-    day = lightKinds.length - 1;
     game.setEntries(out);
     setState(() {});
   }

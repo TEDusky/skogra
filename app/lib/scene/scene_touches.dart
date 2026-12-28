@@ -157,7 +157,7 @@ class _SceneTouchesState extends State<SceneTouches> {
   }
 
   void _tap(Offset p) {
-    if (!game.running && game.hitsClock(p) && game.camY < .3) {
+    if (!game.locked && game.hitsClock(p) && game.camY < .3) {
       HapticFeedback.selectionClick();
       widget.onStart();
       return;

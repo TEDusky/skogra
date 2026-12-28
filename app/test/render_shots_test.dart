@@ -57,7 +57,9 @@ void main() {
     g
       ..running = true
       ..remaining = .62
-      ..sessionLabel = 'Fix the boiler · flat'
+      ..sessionIntention =
+          'Sort the winter clothes and take two bags to the charity shop'
+      ..sessionTag = 'flat'
       ..timeLeftLabel = '15:31';
     step(g, 3);
     await shot(tester, '2-timer-running', g);

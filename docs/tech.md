@@ -19,7 +19,7 @@ Android first. iOS later, so nothing Android-only in app logic; platform bits (n
 - **Flutter + Flame.** Flame draws the scene (sky, clock, woods, lights). Flutter draws everything else (sheets, List, Detail, About).
 - **State: cubits** (`flutter_bloc`). One cubit for the session phases (see `docs/main/main-timer.md`), one for receipts and the tag filter.
 - **Storage: one JSON file** in the app's documents folder for receipts (`path_provider`). Hundreds of receipts is still a small file. No database.
-- **Small settings in `shared_preferences`:** session length, prefill (intention + tag), the current session (phase, start time, length, intention, tag, earned label).
+- **Small settings in `shared_preferences`:** session length, prefill (intention + tag), the current session (phase, start time, length, intention, tag, earned label), the tags used lately (eight, the last first).
 - **Notifications: `flutter_local_notifications`.** One scheduled notification for the end of a session.
 
 ## Receipt

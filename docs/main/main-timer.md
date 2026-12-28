@@ -17,7 +17,21 @@ One session moves through these phases, in order. Only one session exists at a t
 | **Note**    | Optional note.                                      | Placing (save / skip).                      |
 | **Placing** | Camera eases to the end of the trail, light comes on. | Idle, trail view.                         |
 
-The phase is saved, with what it needs (start time, length, intention, tag, earned label). If the app is killed, it reopens in the same phase.
+The phase is saved, with what it needs (start time, length, intention, tag, earned label). If the app is killed, it reopens in the same phase. Except arming: nothing has started yet, so it reopens idle. *(prototype)*
+
+Placing is the scene's: once the note step is answered, the session is idle again and the scene walks to the new spot and lights it.
+
+## What the next session starts from
+
+- After **not yet**: the same intention and tag.
+- After a light is earned: no intention, the same tag (the next piece of work is often for the same project; one tap to change). *(prototype)*
+- The length: the last one started.
+
+## Android back
+
+- Arming: cancel.
+- Confirm, while writing what got done: back to the question.
+- Otherwise the app goes to the background. The session is saved and goes on.
 
 ## Keeping time
 
@@ -30,6 +44,7 @@ The phase is saved, with what it needs (start time, length, intention, tag, earn
 
 - Whole minutes, **1–180**. Default **25**. *(prototype)*
 - Set while arming. Kept only once a session starts. Next session prefills it.
+- Set with − and + either side of the clock: by 1 minute up to 10, by 5 up to an hour, by 15 above. Held, it keeps stepping. *(prototype)*
 
 ## Stop
 
@@ -39,7 +54,8 @@ The phase is saved, with what it needs (start time, length, intention, tag, earn
 
 ## Clock at zero
 
-- App open: short vibration, then Confirm. *(prototype)*
+- App open: short vibration, then Confirm. Two short buzzes through the system haptics, so none when haptics are off. *(prototype)*
+- Back in the app after it ran out meanwhile: Confirm, no vibration.
 - App closed or in the background: a notification at the end time. Tapping it opens the app on Confirm.
 - The notification is scheduled at start and cancelled on stop.
 - Notification permission is asked the first time you tap play, not at first launch.

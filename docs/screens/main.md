@@ -70,6 +70,10 @@ Before the clock runs. Same scene, over the sky.
 | Skip                | Timer runs for the chosen length. No intention. Length sticks.                            | Main, running. |
 | Back / cancel       | Do not start. Length is not kept unless you started.                                      | Main, idle.    |
 
+How it looks *(prototype)*: the clock rises and shrinks to make room, and shows the length in place of play, with − and + either side of it. Under it: the question, a line to write on, the tags used lately and **+ tag**, then one button: **Start**, or **Just start** while the line is empty (that is Skip). **Cancel** under it. Confirm and the note look the same: the risen clock, now empty, the question, what it is about, the buttons.
+
+Tags offered are only the user's own: the last ones used, up to five, the last first. None on a fresh install. Writing a new one with **+ tag**, the other tags step aside for its line; × gives it up. What is written counts at once, also without pressing done. *(prototype)*
+
 ## Moment: confirm
 
 Same moment whether the timer ended or you hit stop. Sheet over the scene. Still no scrolling until this is answered.
@@ -101,5 +105,7 @@ Free text. Skip is allowed. This is not a second label. Still no scrolling until
 | ----------- | ---------------------------- | --------------------------------------------------------- |
 | Save note   | Receipt includes the note.   | Light is placed. Camera eases to it. Main, idle, on the trail. |
 | Skip / done | Receipt has no note.         | Light is placed. Camera eases to it. Main, idle, on the trail. |
+
+*(prototype)* One button does both: **Light it** while the note is empty (skip), **Save and light it** once something is written.
 
 The player does not choose the light or the spot. The app places it just past the last one, after this moment.

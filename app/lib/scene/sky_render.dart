@@ -73,6 +73,14 @@ extension _SkyRender on SkogsraGame {
   void _clock(Canvas c) {
     final cc = clockCenter, r = clockR;
     if (cc.dy < -r * 2) return;
+    // Risen for a moment: smaller, about its middle.
+    final lift = _askT;
+    if (lift > 0) {
+      c.save();
+      c.translate(cc.dx, cc.dy);
+      c.scale(_clockScale);
+      c.translate(-cc.dx, -cc.dy);
+    }
     // Halo: the clock is the moon of this sky.
     c.drawCircle(
       cc,
@@ -120,9 +128,12 @@ extension _SkyRender on SkogsraGame {
     }
 
     final fade = runT;
-    if (fade < .99) {
+    // Play: gone while running, and while a moment is open (confirm and
+    // note leave the ring empty: the box is spent).
+    final play = (1 - fade) * (1 - lift);
+    if (play > .01) {
       final s = r * .34;
-      ui.color = Pal.ui.withValues(alpha: 1 - fade);
+      ui.color = Pal.ui.withValues(alpha: play);
       c.drawPath(
         Path()
           ..moveTo(cc.dx - s * .55, cc.dy - s)
@@ -133,38 +144,109 @@ extension _SkyRender on SkogsraGame {
       );
     }
     if (fade > .01) {
+      // Empties as a clock's hand goes: from 12, clockwise. What is left
+      // runs from the hand on round to 12.
       ui.color = Pal.ui.withValues(alpha: fade);
       c.drawArc(
         Rect.fromCircle(center: cc, radius: r - 11 * u),
-        -pi / 2,
+        -pi / 2 + pi * 2 * (1 - remaining),
         pi * 2 * remaining,
         true,
         ui,
       );
     }
+    if (lift > 0) c.restore();
 
-    final top = running ? sessionLabel.toUpperCase() : 'SESSION';
-    final bottom = running ? timeLeftLabel : lengthLabel;
-    _text(
+    // Arming: the length being set, in place of play.
+    if (_dialT > .01) {
+      _text(
+        c,
+        '$_dialShown',
+        cc - Offset(0, 5 * u),
+        34 * u,
+        Pal.ui,
+        FontWeight.w400,
+        0,
+        alpha: _dialT,
+      );
+      _text(
+        c,
+        'MIN',
+        cc + Offset(0, 21 * u),
+        10 * u,
+        Pal.uiDim,
+        FontWeight.w600,
+        1.6,
+        alpha: _dialT,
+      );
+    }
+
+    // Below the clock; a moment open over the sky says it for itself.
+    final labels = 1 - lift;
+    if (labels < .01) return;
+    if (!running) {
+      _text(
+        c,
+        'SESSION',
+        Offset(cc.dx, cc.dy + r + 44 * u),
+        11 * u,
+        Pal.uiDim,
+        FontWeight.w600,
+        1.6,
+        alpha: labels,
+      );
+      _text(
+        c,
+        lengthLabel,
+        Offset(cc.dx, cc.dy + r + 62 * u),
+        16 * u,
+        Pal.ui,
+        FontWeight.w400,
+        .5,
+        alpha: labels,
+      );
+      return;
+    }
+    // Running: the tag where "session" was, what it is for, time left.
+    var y = cc.dy + r + 37 * u;
+    y += _line(
       c,
-      top,
-      Offset(cc.dx, cc.dy + r + 44 * u),
+      (sessionTag ?? 'focus').toUpperCase(),
+      y,
       11 * u,
       Pal.uiDim,
       FontWeight.w600,
       1.6,
+      alpha: labels,
     );
-    _text(
+    final it = sessionIntention;
+    if (it != null) {
+      y += 6 * u;
+      y += _line(
+        c,
+        it,
+        y,
+        15 * u,
+        Pal.ui,
+        FontWeight.w400,
+        .2,
+        alpha: labels,
+        maxLines: 2,
+      );
+    }
+    _line(
       c,
-      bottom,
-      Offset(cc.dx, cc.dy + r + 62 * u),
+      timeLeftLabel,
+      y + 6 * u,
       16 * u,
       Pal.ui,
       FontWeight.w400,
       .5,
+      alpha: labels,
     );
   }
 
+  /// [s] centred on [center], on one line.
   void _text(
     Canvas c,
     String s,
@@ -172,11 +254,52 @@ extension _SkyRender on SkogsraGame {
     double size,
     Color color,
     FontWeight wt,
-    double spacing,
-  ) {
+    double spacing, {
+    double alpha = 1,
+  }) {
     if (s.isEmpty) return;
-    final key = '$s|$size|${color.toARGB32()}|${wt.value}';
-    final tp = _textCache.putIfAbsent(key, () {
+    final tp = _painter(s, size, color, wt, spacing);
+    _paintFaded(c, tp, center - Offset(tp.width / 2, tp.height / 2), alpha);
+  }
+
+  /// [s] centred on the screen from [top] down, in at most [maxLines]
+  /// lines no wider than most of the screen. Returns how tall it is.
+  double _line(
+    Canvas c,
+    String s,
+    double top,
+    double size,
+    Color color,
+    FontWeight wt,
+    double spacing, {
+    double alpha = 1,
+    int maxLines = 1,
+  }) {
+    if (s.isEmpty) return 0;
+    final tp = _painter(
+      s,
+      size,
+      color,
+      wt,
+      spacing,
+      maxLines: maxLines,
+      maxWidth: w * .8,
+    );
+    _paintFaded(c, tp, Offset(w / 2 - tp.width / 2, top), alpha);
+    return tp.height;
+  }
+
+  TextPainter _painter(
+    String s,
+    double size,
+    Color color,
+    FontWeight wt,
+    double spacing, {
+    int? maxLines,
+    double maxWidth = double.infinity,
+  }) {
+    final key = '$s|$size|${color.toARGB32()}|${wt.value}|$maxLines|$maxWidth';
+    return _textCache.putIfAbsent(key, () {
       if (_textCache.length > 64) _textCache.clear();
       return TextPainter(
         text: TextSpan(
@@ -191,9 +314,24 @@ extension _SkyRender on SkogsraGame {
         ),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
-      )..layout();
+        maxLines: maxLines,
+        ellipsis: maxLines == null ? null : '…',
+      )..layout(maxWidth: maxWidth);
     });
-    tp.paint(c, center - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  /// Paints [tp] at [at], at [alpha] of its own colour.
+  void _paintFaded(Canvas c, TextPainter tp, Offset at, double alpha) {
+    if (alpha >= .999) {
+      tp.paint(c, at);
+      return;
+    }
+    c.saveLayer(
+      (at & tp.size).inflate(2),
+      Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
+    );
+    tp.paint(c, at);
+    c.restore();
   }
 
   void _vignette(Canvas c) {
@@ -215,7 +353,7 @@ extension _SkyRender on SkogsraGame {
   }
 
   void _arrows(Canvas c) {
-    final a = (1 - runT) * (_placing == null ? 1 : 0);
+    final a = (1 - runT) * (_placing == null ? 1 : 0) * (1 - _askT);
     if (a < .02) return;
     final bob = sin(t * 2) * 3 * u;
     final p = Paint()

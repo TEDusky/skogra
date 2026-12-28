@@ -15,7 +15,8 @@ Screens are described, art direction is chosen. Mockups are dropped: the scene i
 
 4. Prototype, in slices (app/, Flutter + Flame).
    Slice 1, scene art test: done. Left: check 60 fps on a real phone.
-   Slice 2, session loop on Main (arming, running, confirm, note, place).
+   Slice 2, session loop on Main (arming, running, confirm, note, place): built, to try on the phone.
+     The trail is still the fake one: an earned light is gone after a restart until slice 3.
    Slice 3, receipts stored, notification.
    Slice 4, List, Detail, About.
    Then use it for 2 weeks.

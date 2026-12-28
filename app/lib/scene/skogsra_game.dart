@@ -43,12 +43,23 @@ class SkogsraGame extends Game {
 
   /// 0..1 of the session left, when running.
   double remaining = 1;
-  String sessionLabel = '';
+
+  /// What the running session is for, and its tag (null: skipped).
+  String? sessionIntention, sessionTag;
   String lengthLabel = '25:00';
   String timeLeftLabel = '';
 
   /// 0..1 while the stop button is held.
   double holdProgress = 0;
+
+  /// A moment of the session is open over the sky (arming, confirm, note):
+  /// the clock rises to make room for it, the view stays on the timer, and
+  /// the scene takes no touches.
+  bool asking = false;
+
+  /// While arming: the length being set, shown in the clock in place of
+  /// play.
+  int? dialMinutes;
 
   /// Called when the clock is tapped while idle.
   VoidCallback? onPlay;
@@ -125,12 +136,20 @@ class SkogsraGame extends Game {
   double _fpsAcc = 0;
   int _fpsFrames = 0;
 
+  /// How far the clock has risen for a moment (0..1), and how fast.
+  double _askT = 0, _askV = 0;
+
+  /// How much the length being set shows in the clock (0..1), and the last
+  /// one set, so it can fade out after arming.
+  double _dialT = 0;
+  int _dialShown = 25;
+
   // Caches for drawing.
   final _textCache = <String, TextPainter>{};
   final _stoneCache = <int, Path>{};
   final _giantCache = <int, Path>{};
 
-  bool get locked => running || _placing != null;
+  bool get locked => running || asking || _placing != null;
   List<TrailEntry> get entries => _entries;
 
   @override
@@ -384,10 +403,30 @@ class SkogsraGame extends Game {
     _cam.endPan(vx, vy, vertical: vertical);
   }
 
-  Offset get clockCenter => Offset(w / 2, h * .47 - camY * trailTop * .95);
+  Offset get clockCenter =>
+      Offset(w / 2, h * .47 - camY * trailTop * .95 - h * _askRise * _askT);
   double get clockR => min(w * .27, h * .15);
 
-  bool hitsClock(Offset p) => (p - clockCenter).distance < clockR * 1.15;
+  /// How big the clock is drawn: smaller as it rises.
+  double get _clockScale => 1 - _askShrink * _askT;
+
+  /// For a moment the clock rises by this much of the screen, and shrinks
+  /// by this much of its size.
+  static const _askRise = .3, _askShrink = .45;
+
+  /// Where the risen clock settles on a [size] screen, and how far out it
+  /// reaches (with its ticks): what goes around it is laid out from this.
+  static (Offset, double) askedClock(Size size) {
+    final w = size.width, h = size.height, u = w / 390;
+    final r = min(w * .27, h * .15);
+    return (
+      Offset(w / 2, h * .47 - h * _askRise),
+      (r + 23 * u) * (1 - _askShrink),
+    );
+  }
+
+  bool hitsClock(Offset p) =>
+      (p - clockCenter).distance < clockR * 1.15 * _clockScale;
 
   /// Index of the light at [p], or null. Tap area is at least 48 dp.
   int? lightAt(Offset p) {
@@ -422,8 +461,16 @@ class SkogsraGame extends Game {
     runT += ((running ? 1 : 0) - runT) * min(1, dt * 1.4);
     _wanderer.update(dt, idle: _placing == null && _entries.isNotEmpty);
 
-    if (running) _cam.yTarget = 0;
+    if (running || asking) _cam.yTarget = 0;
     _cam.updateY(dt);
+
+    // The clock rises for a moment and settles back: a soft spring.
+    const ask = 9.0;
+    _askV += (ask * ask * ((asking ? 1 : 0) - _askT) - 2 * ask * _askV) * dt;
+    _askT += _askV * dt;
+    final dial = dialMinutes;
+    if (dial != null) _dialShown = dial;
+    _dialT += ((dial != null ? 1 : 0) - _dialT) * min(1, dt * 8);
 
     final p = _placing;
     if (p != null) {
