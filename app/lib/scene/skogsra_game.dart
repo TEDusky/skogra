@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart'
     show TextPainter, TextSpan, TextStyle, TextAlign, FontWeight;
 
 import '../trail/trail_layout.dart';
+import '../ui/dates.dart';
 import 'light_art.dart';
 import 'light_kinds.dart';
 import 'palette.dart';
@@ -16,6 +17,7 @@ import 'wanderer.dart';
 import 'woods.dart';
 
 part 'placing.dart';
+part 'reading.dart';
 part 'sky_render.dart';
 part 'woods_render.dart';
 
@@ -30,6 +32,8 @@ part 'woods_render.dart';
 /// - [Wanderer]: the wanderer's own state (gait, turning, looking back);
 /// - placing.dart: lighting a new light, from going down to the trail to
 ///   the flame landing;
+/// - reading.dart: a light's words over it when tapped, and the breath a
+///   new light takes;
 /// - sky_render.dart: the sky, clouds and the clock, in screen space;
 /// - woods_render.dart: the zoomed woods and all the light in them.
 class SkogsraGame extends Game {
@@ -176,6 +180,44 @@ class SkogsraGame extends Game {
   /// Where the moon is on screen. The way back from [hitsMoon], for tests.
   Offset moonScreen() => _anchor + (_moonPlace().$1 - _anchor) * _z;
 
+  // ---- reading a light ----
+  /// The light being read, and the one whose words show (they stay while
+  /// they fade, after the reading ends).
+  String? _readId, _wordsId;
+  double _wordsA = 0;
+
+  /// The light just lit, and how long since: it breathes once.
+  String? _pulseId;
+  double _pulseT = 0;
+
+  /// The light being read, or null.
+  int? get reading {
+    final id = _readId;
+    final i = id == null ? -1 : indexOf(id);
+    return i < 0 ? null : i;
+  }
+
+  /// Read light [i]: what got finished there is written over it, and it
+  /// burns a little brighter. Null: the words go.
+  void read(int? i) {
+    if (i == null || i < 0 || i >= _entries.length) {
+      _readId = null;
+      return;
+    }
+    final id = _entries[i].id;
+    if (id == _readId) return;
+    _readId = _wordsId = id;
+    _wordsA = 0;
+  }
+
+  /// The light whose words are at [p] on screen, or null.
+  int? wordsAt(Offset p) {
+    if (_readId == null) return null;
+    final l = _wordsLayout();
+    if (l == null || !l.rect.inflate(14 * u).contains(p)) return null;
+    return l.index;
+  }
+
   // ---- animation ----
   double t = 0, runT = 0;
 
@@ -291,6 +333,7 @@ class SkogsraGame extends Game {
 
   void setEntries(List<TrailEntry> e) {
     _placing = null;
+    _readId = _wordsId = _pulseId = null;
     _entries = List.of(e);
     _relayout();
   }
@@ -338,12 +381,14 @@ class SkogsraGame extends Game {
       ..jumpTo(j == xs.length - 1 ? _homeCamX(j) : xs[j] - w * .5);
   }
 
-  /// Show on trail: down to the trail view, the camera easing to light [id].
+  /// Show on trail: down to the trail view, the camera easing to light [id],
+  /// its words over it.
   void showLight(String id) {
     final i = indexOf(id);
     if (i < 0 || _placing != null || running || asking) return;
     _cam.yTarget = 1;
     _glideTo(i);
+    read(i);
   }
 
   /// Dev: glide to the light [step] lights from the one nearest the middle
@@ -615,6 +660,7 @@ class SkogsraGame extends Game {
     }
 
     placingNow.value = _placing != null;
+    _readingStep(dt);
 
     for (final s in _sparks) {
       s.age += dt;
@@ -653,6 +699,7 @@ class SkogsraGame extends Game {
     _clock(c);
     _woods(c, sky);
     _vignette(c);
+    _words(c);
     _arrows(c);
   }
 

@@ -411,21 +411,18 @@ class WoodsGeometry {
 
     final right = side(1), left = side(-1);
 
-    // Something built on it: a castle, a ruin or a chapel on its rock on
-    // the peak; a homestead on the hilltop, cut flat for it.
+    // Something built on it: the hilltop is levelled for it, as wide as it
+    // is, and the slopes run on from the ends, so it stands on the hill
+    // itself and not on a hill of its own.
     final unit = h * .032;
-    Offset? foot;
-    if (kind == LandmarkKind.homestead) {
-      final half = unit * LandmarkArt.terrace / 2;
+    if (kind != null) {
+      final half = unit * LandmarkArt.terrace(kind) / 2;
       for (final (pts, s) in [(right, 1.0), (left, -1.0)]) {
         for (var i = 1; i < pts.length; i++) {
           pts[i] = pts[i].translate(s * half, 0);
         }
         pts.insert(1, top.translate(s * half, .5));
       }
-      foot = top;
-    } else if (kind != null) {
-      foot = top.translate(0, unit * .35);
     }
 
     // Where a side passes height [y] (the sides only go down).
@@ -472,26 +469,8 @@ class WoodsGeometry {
       lit.lineTo(cx + (r.nextDouble() - .5) * mh * .08 * f, cy);
     }
     lit.close();
-    // Spurs: ridges running down from a shoulder towards us, their sides
-    // to the moon lit too. A thin sliver below a point of each side.
-    for (final (pts, s) in [(left, -1.0), (right, 1.0)]) {
-      for (var i = 2; i < pts.length - 2; i++) {
-        if (r.nextDouble() > .35) continue;
-        final a = pts[i];
-        final len = mh * (.18 + r.nextDouble() * .2);
-        // Towards the middle of the mountain and down.
-        final inward = -s * len * (.25 + r.nextDouble() * .25);
-        final b = Offset(a.dx + inward, a.dy + len);
-        final c = Offset(a.dx + inward - s * len * .12, a.dy + len * .8);
-        // Clockwise either side, like the face it may overlap.
-        final (p, q) = s > 0 ? (b, c) : (c, b);
-        lit
-          ..moveTo(a.dx, a.dy)
-          ..lineTo(p.dx, p.dy)
-          ..lineTo(q.dx, q.dy)
-          ..close();
-      }
-    }
+    // No lit slivers down the dark flanks: lit, they are the tone of the
+    // mountains behind, and from the edge they read as a piece cut out.
 
     // Snow above a ragged line on the high ones.
     final snowF = ((mh / h - .24) * 1.6).clamp(0.0, .34);
@@ -540,7 +519,7 @@ class WoodsGeometry {
           ? null
           : LandmarkArt.build(
               kind,
-              foot!,
+              top,
               unit,
               Random(seed * 13 + li * 389 + k * 7907),
               hill: body,

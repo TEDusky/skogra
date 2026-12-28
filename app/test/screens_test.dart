@@ -224,9 +224,21 @@ void main() {
     expect(game.camY, greaterThan(.95));
     await _shot(tester, '4-trail-chrome');
 
-    // The last light, in the middle at rest.
+    // The last light, in the middle at rest. Tapped: what got finished
+    // there, written over it.
     final i = game.indexOf('f');
     final at = game.lightScreen(i)!;
+    await tester.tapAt(at);
+    await _wait(tester, .6);
+    expect(game.reading, i);
+    expect(find.text('Show on trail'), findsNothing, reason: 'still the trail');
+    await _shot(tester, '4b-light-read');
+    // Somewhere else: the words go. Tapped again, then again: its receipt.
+    await tester.tapAt(const Offset(60, 300));
+    await _wait(tester, .3);
+    expect(game.reading, isNull);
+    await tester.tapAt(at);
+    await _wait(tester, .3);
     await tester.tapAt(at);
     await _wait(tester, .6);
     expect(find.text('Paid the bills'), findsOneWidget);
@@ -304,9 +316,10 @@ void main() {
     await tester.tap(find.text('Show on trail'));
     await _wait(tester, 2.5);
     expect(find.text('Show on trail'), findsNothing);
-    // The camera has eased to that light.
+    // The camera has eased to that light, its words over it.
     final x = game.lightScreen(game.indexOf('b'))!.dx;
     expect(x, closeTo(w / 2, w * .3));
+    expect(game.reading, game.indexOf('b'));
     await _shot(tester, '9-shown-on-trail');
     expect(tester.takeException(), isNull);
   });

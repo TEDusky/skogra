@@ -46,7 +46,7 @@ class _DevPanelState extends State<DevPanel> {
   void _placeOne(Demo demo) {
     if (game.locked) return;
     final r = Random();
-    var day = game.entries.isEmpty ? 0 : game.entries.last.day;
+    var day = game.entries.isEmpty ? Demo.today() : game.entries.last.day;
     if (r.nextDouble() < .4) {
       day += 1 + (r.nextDouble() < .2 ? r.nextInt(6) : 0);
     }

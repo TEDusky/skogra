@@ -30,7 +30,7 @@ class SceneTouches extends StatefulWidget {
   /// The clock was held for a second while a session runs.
   final VoidCallback onStop;
 
-  /// The light with this index was tapped.
+  /// The light with this index was tapped, or its words over it.
   final ValueChanged<int> onLight;
 
   /// The moon was tapped, on the trail with nothing going on.
@@ -166,10 +166,14 @@ class _SceneTouchesState extends State<SceneTouches> {
       widget.onStart();
       return;
     }
-    final i = game.lightAt(p);
+    final i = game.lightAt(p) ?? game.wordsAt(p);
     if (i != null) {
       widget.onLight(i);
-    } else if (!game.locked && game.hitsMoon(p)) {
+      return;
+    }
+    // Anywhere else, the words of a light being read go.
+    game.read(null);
+    if (!game.locked && game.hitsMoon(p)) {
       HapticFeedback.selectionClick();
       widget.onMoon?.call();
     }

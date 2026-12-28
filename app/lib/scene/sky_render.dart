@@ -359,7 +359,8 @@ extension _SkyRender on SkogsraGame {
     int? maxLines,
     double maxWidth = double.infinity,
   }) {
-    final key = '$s|$size|${color.toARGB32()}|${wt.value}|$maxLines|$maxWidth';
+    final key =
+        '$s|$size|${color.toARGB32()}|${wt.value}|$spacing|$maxLines|$maxWidth';
     return _textCache.putIfAbsent(key, () {
       if (_textCache.length > 64) _textCache.clear();
       return TextPainter(

@@ -109,6 +109,9 @@ extension _PlacingSteps on SkogsraGame {
         if (p.time > 1.1) _wanderer.face = 1;
         if (p.time > 1.5) {
           _placing = null;
+          // The new light breathes once: it is there to tap.
+          _pulseId = _entries[p.index].id;
+          _pulseT = 0;
           _wanderer.rest();
           _cam.settleTo(_homeCamX(p.index)); // the same spring carries on
         }

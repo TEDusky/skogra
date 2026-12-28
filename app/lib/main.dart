@@ -353,25 +353,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void _openList() =>
       _open(ListScreen(tags: _allTags, onShowOnTrail: game.showLight));
 
-  /// A light tapped on the trail: its receipt. (On a fake trail, only what
-  /// it is.)
+  /// A light tapped on the trail: what got finished there, written over it.
+  /// Tapped again (or its words): its receipt. (A fake trail has none: the
+  /// words go.)
   void _openLight(int i) {
     if (game.locked || session.state.phase != Phase.idle) return;
-    final e = game.entries[i];
-    if (_demo == null) {
-      _open(DetailScreen(id: e.id, tags: _allTags()));
+    if (game.reading != i) {
+      HapticFeedback.selectionClick();
+      game.read(i);
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '${e.label} · ${e.kindId} · ${e.tag ?? 'no tag'} · day ${e.day}',
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    if (_demo != null) {
+      game.read(null);
+      return;
+    }
+    _open(DetailScreen(id: game.entries[i].id, tags: _allTags()));
   }
 
   @override

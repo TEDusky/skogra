@@ -2,12 +2,12 @@ import 'dart:math';
 import 'dart:ui';
 
 /// What stands, now and then, on a hill far off: so the mountains are not
-/// quite empty. A ruin and a castle on their rock, a chapel, a homestead on
-/// a hilltop levelled for it.
+/// quite empty. A castle, a ruin, a chapel, a homestead, each on a hilltop
+/// levelled for it.
 enum LandmarkKind { ruin, castle, chapel, homestead }
 
 /// A landmark as the scene draws it, in layer coordinates: the ground it
-/// stands on (a rock, a levelled top) in the hill's own tones, lit where the
+/// stands on (the levelled top) in the hill's own tones, lit where the
 /// hill under it is, so it grows out of the hill without a seam; then the
 /// building, its faces turned to the moon, and the windows with a light in
 /// them.
@@ -34,8 +34,14 @@ class Landmark {
 class LandmarkArt {
   LandmarkArt._();
 
-  /// How wide a flat stretch the homestead needs, in units of s.
-  static const terrace = 3.4;
+  /// How wide a flat stretch of hilltop each needs, in units of s: the
+  /// hill is levelled to it, and its slopes run on from the ends.
+  static double terrace(LandmarkKind k) => switch (k) {
+    LandmarkKind.castle => 2.5,
+    LandmarkKind.ruin => 2.2,
+    LandmarkKind.chapel => 2.0,
+    LandmarkKind.homestead => 3.4,
+  };
 
   /// [hill] is the mountain it stands on and [moonSide] that mountain's lit
   /// face: the ground takes its light from them.
@@ -88,21 +94,11 @@ class _Builder {
     double bottom = 0,
   ]) => _poly(path, [(x0, top), (x1, top), (x1, bottom), (x0, bottom)]);
 
-  /// The rock it stands on, reaching down into the hill: wider than the
-  /// peak at first, then narrower than the slopes, so it shows as an
-  /// outcrop and sinks into the mountain below.
-  void _rock(double half) {
-    final j = .1 + r.nextDouble() * .15;
-    _poly(_ground, [
-      (-half, -.05),
-      (half, -.05),
-      (half + .12, .45),
-      (half + .05 + j, .8),
-      (half + .45, 1.7),
-      (-half - .45, 1.7),
-      (-half - .1 - j, .9),
-      (-half - .05, .4),
-    ]);
+  /// Level ground under it all, as wide as the levelled hilltop, so no gap
+  /// shows between the building and the top.
+  void _level(LandmarkKind k) {
+    final half = LandmarkArt.terrace(k) / 2;
+    _rect(_ground, -half, 0, half, .5);
   }
 
   /// A wall or tower from the ground up to [top], with battlements, its side
@@ -142,7 +138,7 @@ class _Builder {
   }
 
   void ruin() {
-    _rock(.95);
+    _level(LandmarkKind.ruin);
     // The keep, broken off: a ragged top, and an empty window the sky
     // shows through.
     _poly(_body, [
@@ -178,7 +174,7 @@ class _Builder {
   }
 
   void castle() {
-    _rock(1.05);
+    _level(LandmarkKind.castle);
     _tower(-1.0, 1.0, -.44, merlons: true);
     _tower(-1.1, -.78, -.8);
     _spire(-1.1, -.78, -.8, .42);
@@ -191,7 +187,7 @@ class _Builder {
   }
 
   void chapel() {
-    _rock(.85);
+    _level(LandmarkKind.chapel);
     // A tower with a sharp spire, the nave and its roof, a round end.
     _tower(-.82, -.46, -1.06);
     _spire(-.82, -.46, -1.06, .82);
@@ -205,8 +201,7 @@ class _Builder {
   }
 
   void homestead() {
-    // Level ground under it all, so no gap shows on the flattened top.
-    _rect(_ground, -1.6, 0, 1.6, .5);
+    _level(LandmarkKind.homestead);
     // The house, its gable end towards us, a chimney.
     _rect(_body, -1.4, -.44, -.52);
     _poly(_body, [(-1.5, -.44), (-.96, -.95), (-.42, -.44)]);

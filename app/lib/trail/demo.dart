@@ -44,6 +44,29 @@ class Demo {
     return l[r.nextInt(l.length)];
   }
 
+  /// Today's day number (as a receipt counts days).
+  static int today() {
+    final n = DateTime.now();
+    return DateTime.utc(n.year, n.month, n.day).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+  }
+
+  /// The same trail with its last light today, so the dates read as recent
+  /// ones. Only the gaps between days lay a trail out.
+  static List<TrailEntry> _endingToday(List<TrailEntry> e, int last) {
+    final shift = today() - last;
+    return [
+      for (final x in e)
+        TrailEntry(
+          id: x.id,
+          day: x.day + shift,
+          kindId: x.kindId,
+          tag: x.tag,
+          label: x.label,
+        ),
+    ];
+  }
+
   /// A short trail with one light of each kind, in the order of the light
   /// set, a day apart.
   static Demo eachKind() {
@@ -58,7 +81,11 @@ class Demo {
           label: label(r, tags[i % tags.length]),
         ),
     ];
-    return Demo._(out, LightPicker(random: Random(4)), lightKinds.length - 1);
+    return Demo._(
+      _endingToday(out, lightKinds.length - 1),
+      LightPicker(random: Random(4)),
+      today(),
+    );
   }
 
   static Demo make(int n, {int seed = 7}) {
@@ -81,6 +108,6 @@ class Demo {
         ),
       );
     }
-    return Demo._(out, picker, day);
+    return Demo._(_endingToday(out, day), picker, today());
   }
 }

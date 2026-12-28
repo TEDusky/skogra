@@ -1,6 +1,6 @@
 # Detail
 
-One receipt: date + tag + label + optional note. Opened from List (tap a receipt row) or from the trail (tap a light). Back returns to where you came from.
+One receipt: date + tag + label + optional note. Opened from List (tap a receipt row) or from the trail (tap a light to read it, then tap it or its words again). Back returns to where you came from.
 
 ## Edit
 

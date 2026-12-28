@@ -15,7 +15,7 @@ About is a question mark on the timer view of Main (a side of that screen, not o
 | **Main**   | One scene: timer in the sky, trail below. The loop happens here. | [screens/main.md](screens/main.md) | yes |
 | **About**  | What this app is, what it is not, why it exists, version. Question mark on the timer view of Main (left or right, not on the clock). Back only to Main. | [screens/about.md](screens/about.md) | yes |
 | **List**   | Receipts as text, newest first, grouped by day. Tag filter shared with the trail. Icon, top right of the trail view. Back to Main, or open a receipt. | [screens/list.md](screens/list.md) | yes |
-| **Detail** | One receipt (date + tag + label + optional note). Edit, delete, show on trail. Opened from List, or by tapping a light on the trail. | [screens/detail.md](screens/detail.md) | yes |
+| **Detail** | One receipt (date + tag + label + optional note). Edit, delete, show on trail. Opened from List, or from a light on the trail (the first tap reads it, the second opens it). | [screens/detail.md](screens/detail.md) | yes |
 
 ## Two views of the same work
 

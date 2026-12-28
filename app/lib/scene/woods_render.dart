@@ -147,8 +147,10 @@ extension _WoodsRender on SkogsraGame {
       final fl = k.flicker * (.05 * sin(t * 9 + i) + .03 * sin(t * 23 + i * 2));
       final gy = _screenGround(xs[i]);
       final ease = 1 - pow(1 - reveal, 3).toDouble();
-      // A short flare when lit, then it settles.
+      // A short flare when lit, then it settles; a breath after, and a
+      // little brighter while it is read.
       final flare = reveal < 1 ? 1 + .35 * sin(reveal * pi) : 1.0;
+      final boost = _boostOf(i);
       out.add(
         _Visible(
           index: i,
@@ -156,8 +158,8 @@ extension _WoodsRender on SkogsraGame {
           sx: sx,
           gy: gy,
           ey: gy + k.emitterY * _objScale,
-          reach: base * k.reach * ease * (1 + fl),
-          strength: ease * flare * (1 + fl * 2),
+          reach: base * k.reach * ease * (1 + fl) * (1 + (boost - 1) * .3),
+          strength: ease * flare * (1 + fl * 2) * boost,
           reveal: reveal,
           dim: !tagMatches(_entries[i].tag, filterTag),
         ),

@@ -46,14 +46,14 @@ First launch: sky, clock, dark empty woods below.
 | Intention + tag                   | The receipt being attempted. Shown once a session is armed or running, and as prefill after “not yet.” | Running: display only. Arming: type or skip.                                                                                       | Stays on Main. |
 | About (? , timer view)            | What this is, is not, why it exists, version. Chrome of the screen where the timer is visible, left or right — not on the clock, not a doorway. | Opens About. Idle only. Hidden while a session runs.                                               | About.         |
 | List (icon, top right of trail)   | Read receipts when the forest is not enough. On the woods framing of Main, not on the sky.             | Opens List. Only when the timer is idle and you are looking at the trail. Hidden / unreachable while a session runs.               | List.          |
-| Light (on the trail)              | One receipt, lit. Tapping it reads what got finished there.                                            | Opens that receipt. Idle only. Dimmed lights (filtered out) open too.                                                              | Detail.        |
+| Light (on the trail)              | One receipt, lit. Tapping it reads what got finished there.                                            | What got finished there is written over it; tapped again (or its words), opens that receipt. Idle only. Dimmed lights too.          | Detail.        |
 | Tag filter (trail view)           | See one project's lights. Shared with List.                                                            | Pick a tag, or **All**. Non-matching lights dim; they do not disappear. Idle only, trail view only.                                 | Stays on Main. |
 | Scroll arrow                      | Shows that the other half of the scene is there. Idle only.                                            | Timer view: points down. Trail view: points up. Not shown while a session runs. Does not start a session.                          | Stays on Main. |
 | Moon (trail view)                 | This opening's night, picked at random (not the last one).                                            | Next night (sky, woods and moon go over together). Idle only.                                                                       | Stays on Main. |
 
 Placing a new light clears the tag filter, so the new light is never shown dimmed.
 
-Arriving from Detail (**Show on trail**): Main, trail view, camera eases to that light.
+Arriving from Detail (**Show on trail**): Main, trail view, camera eases to that light, its words over it.
 
 Running, the only control is stop (press and hold, so a stray tap cannot end a session). About is a ? on the timer view (a side of that screen, not on the clock), idle only. The list icon is top right of the trail view; you cannot pan there while the timer is active.
 
